@@ -71,7 +71,7 @@ export default async function VacationPage({ params, searchParams }: VacationPag
       {/* Le bulletin (imprimable) */}
       <article className="rounded-lg border border-border bg-surface-200 p-6">
         <div className="flex flex-wrap items-start gap-4">
-          <div className="flex-1">
+          <div className="min-w-56 flex-1">
             <p className="text-sm text-ink-muted">{institut.nom}</p>
             <h1 className="mt-1 text-xl font-semibold">Bulletin de vacation</h1>
             <p className="text-sm text-ink-muted">

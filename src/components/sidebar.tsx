@@ -11,12 +11,12 @@ export default function Sidebar({ role, footer, libelleApprenants }: SidebarProp
   const pathname = usePathname();
 
   return (
-    <aside className="hidden w-62 shrink-0 flex-col bg-navy-900 text-white lg:flex print:hidden">
+    <aside className="sticky top-0 hidden h-dvh w-62 shrink-0 flex-col self-start bg-navy-900 text-white lg:flex print:hidden">
       <div className="px-6 py-6">
         <Logo variante="clair" taille={34} />
       </div>
 
-      <nav aria-label="Navigation principale" className="flex-1 space-y-6 px-3">
+      <nav aria-label="Navigation principale" className="defilement-sombre min-h-0 flex-1 space-y-6 overflow-y-auto px-3 pb-4">
         {NAV_SECTIONS.map((section, index) => {
           const items = section.items.filter((item) =>
             item.roles.includes(role),

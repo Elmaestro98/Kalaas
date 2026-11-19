@@ -125,7 +125,7 @@ export default async function UnpaidPage({ searchParams }: UnpaidPageProps) {
       </div>
 
       {/* Onglets */}
-      <nav aria-label="Sections" className="mt-6 flex gap-1 overflow-x-auto border-b border-border">
+      <nav aria-label="Sections" className="mt-6 flex gap-1 defilement-masque overflow-x-auto border-b border-border">
         {onglets.map((o) => (
           <Link
             key={o.valeur}
@@ -149,7 +149,7 @@ export default async function UnpaidPage({ searchParams }: UnpaidPageProps) {
       {onglet === "retards" && (
         <section className="mt-5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-            <div className="flex gap-1 overflow-x-auto rounded-md border border-border bg-surface-200 p-1">
+            <div className="flex gap-1 defilement-masque overflow-x-auto rounded-md border border-border bg-surface-200 p-1">
               {TRANCHES.map((t) => (
                 <Link
                   key={t.valeur}

@@ -146,6 +146,9 @@ export function Courbe({ points, pas, titre, unite }: SerieProps) {
 // Quantités par intervalle (encaissements, inscriptions) : colonnes fines arrondies au sommet
 export function Colonnes({ points, pas, titre, unite }: SerieProps) {
   const graduations = graduationsY(points);
+  if (points.every((p) => p.valeur === 0)) {
+    return <p className="rounded-md bg-surface-100 p-6 text-center text-sm text-ink-muted">Rien sur la période.</p>;
+  }
   return (
     <figure>
       <div className="h-56" role="img" aria-label={titre}>

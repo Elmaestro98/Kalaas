@@ -223,7 +223,7 @@ export default async function StudentPage({ params }: StudentPageProps) {
           {apprenant.inscriptions.map((inscription) => (
             <section key={inscription.id} className="overflow-hidden rounded-lg border border-border bg-surface-200">
               <div className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-4">
-                <div className="flex-1">
+                <div className="min-w-56 flex-1">
                   <h2 className="font-semibold">{inscription.session.formation.intitule}</h2>
                   <p className="text-sm text-ink-muted">
                     {inscription.session.anneeAcademique && <>{inscription.session.anneeAcademique.libelle} · </>}

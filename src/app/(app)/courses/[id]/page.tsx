@@ -151,7 +151,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
       </Link>
 
       <div className="mt-3 flex flex-wrap items-start gap-4">
-        <div className="flex-1">
+        <div className="min-w-56 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold lg:text-3xl">{formation.intitule}</h1>
             {aDesNiveaux(formation.cycle) && <Badge ton={CYCLES[formation.cycle].ton}>{codeNiveau(formation.cycle, formation.niveau)}</Badge>}

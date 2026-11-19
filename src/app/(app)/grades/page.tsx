@@ -83,7 +83,7 @@ export default async function GradesPage({ searchParams }: GradesPageProps) {
   return (
     <div className="mx-auto max-w-6xl">
       <div className="flex flex-wrap items-end gap-4">
-        <div className="flex-1">
+        <div className="min-w-56 flex-1">
           <h1 className="text-2xl font-semibold lg:text-3xl">Notes</h1>
           <p className="mt-1 text-sm text-ink-muted">
             {competences

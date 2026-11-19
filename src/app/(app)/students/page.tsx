@@ -106,7 +106,7 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
   return (
     <div className="mx-auto max-w-6xl">
       <div className="flex flex-wrap items-end gap-4">
-        <div className="flex-1">
+        <div className="min-w-56 flex-1">
           <h1 className="text-2xl font-semibold lg:text-3xl">{mots.Apprenants}</h1>
           <p className="mt-1 text-sm text-ink-muted">
             {compteurs.TOUS} {compteurs.TOUS > 1 ? mots.apprenants : mots.apprenant}
@@ -143,7 +143,7 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
       </div>
 
       <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center">
-        <nav aria-label="Filtrer par statut" className="flex gap-1 overflow-x-auto rounded-md border border-border bg-surface-200 p-1">
+        <nav aria-label="Filtrer par statut" className="flex gap-1 defilement-masque overflow-x-auto rounded-md border border-border bg-surface-200 p-1">
           {ONGLETS.map((o) => {
             const actif = statut === o.valeur;
             return (

@@ -28,7 +28,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           <OrganizationSwitcher hidePersonal afterSelectOrganizationUrl="/dashboard" />
           <div className="flex-1" />
           {membre.utilisateur.superAdmin && (
-            <Link href="/admin" className="text-sm font-semibold text-gold-700 hover:underline">
+            <Link href="/admin" className="hidden text-sm font-semibold text-gold-700 hover:underline lg:inline">
               Administration
             </Link>
           )}
@@ -44,7 +44,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <main className="flex-1 px-4 pt-6 pb-28 lg:px-8 lg:py-8 print:p-0">{children}</main>
       </div>
 
-      <MobileNav libelleApprenants={apprenants} />
+      <MobileNav role={membre.role} libelleApprenants={apprenants} superAdmin={membre.utilisateur.superAdmin} />
       <Toaster flash={flash} />
     </div>
   );

@@ -55,6 +55,51 @@
   }
 }
 
+/* ─── Défilement ─── */
+
+@layer base {
+  html {
+    /* La place de la barre de défilement est réservée : la page ne « saute » pas d'une page à l'autre */
+    scrollbar-gutter: stable;
+    /* Un champ ou une ancre ciblé ne se cache ni sous le bandeau du haut, ni sous la barre mobile du bas */
+    scroll-padding-top: 5rem;
+    scroll-padding-bottom: 6rem;
+  }
+
+  /* Barres de défilement fines, aux couleurs de Kalaas */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  /* Menu ou fenêtre ouverte : la page derrière ne défile plus */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
+  /* Un tableau ou une liste qui défile garde le geste pour lui : pas de « retour arrière » du navigateur
+     en glissant au bout d'un tableau, pas de page qui défile derrière un menu */
+  .overflow-x-auto {
+    overscroll-behavior-x: contain;
+  }
+  .overflow-y-auto {
+    overscroll-behavior-y: contain;
+  }
+}
+
+/* Barre de défilement invisible (rangées d'onglets que l'on fait glisser au doigt) */
+@utility defilement-masque {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Barre de défilement claire sur fond bleu nuit (menu latéral) */
+@utility defilement-sombre {
+  scrollbar-color: rgb(255 255 255 / 0.2) transparent;
+}
+
 /* ─── Notifications (application et page d'accueil) ─── */
 
 @keyframes toast-entree {
