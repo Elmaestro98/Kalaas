@@ -5,6 +5,7 @@ import {
   CalendarDays,
   Clock3,
   GraduationCap,
+  MessageSquareText,
   ReceiptText,
   ShieldCheck,
   Wallet,
@@ -12,6 +13,7 @@ import {
 import { classeTaux, tauxAssiduite, type Compteurs, type StatutPresence } from "@/lib/presences";
 import { dateDuJour } from "@/lib/echeancier";
 import { formatDate, formatFcfa } from "@/lib/format";
+import ReclamationForm from "./reclamation-form";
 
 type Inscription = {
   id: string;
@@ -45,7 +47,26 @@ type NoteEtudiante = {
     intitule: string;
     bareme: number;
     date: Date | null;
+    verrouillee: boolean;
     matiere: { intitule: string };
+  };
+};
+
+type ReclamationEtudiante = {
+  id: string;
+  noteId: string;
+  statut: "A_TRAITER" | "CHEZ_PROFESSEUR" | "REPONSE_PROFESSEUR" | "CLOTUREE";
+  messageEtudiant: string;
+  reponseAdministration: string | null;
+  valeurFinale: number | null;
+  createdAt: Date;
+  clotureeLe: Date | null;
+  note: {
+    evaluation: {
+      intitule: string;
+      bareme: number;
+      matiere: { intitule: string };
+    };
   };
 };
 
@@ -69,7 +90,7 @@ type StudentDashboardProps = {
   presences: PresenceEtudiante[];
   compteursPresence: Compteurs;
   notes: NoteEtudiante[];
-  nombreNotes: number;
+  reclamations: ReclamationEtudiante[];
   creneaux: Creneau[];
   changerEtablissement: boolean;
 };
@@ -93,6 +114,28 @@ const formateurJour = new Intl.DateTimeFormat("fr-FR", {
   weekday: "long",
   timeZone: "Africa/Dakar",
 });
+const ETATS_RECLAMATION: Record<ReclamationEtudiante["statut"], { label: string; classe: string; message: string }> = {
+  A_TRAITER: {
+    label: "Reçue par l’administration",
+    classe: "bg-warning-soft text-warning",
+    message: "Votre demande est en attente d’examen par l’administration.",
+  },
+  CHEZ_PROFESSEUR: {
+    label: "En vérification",
+    classe: "bg-info-soft text-info",
+    message: "La demande a été transmise au professeur concerné pour vérification.",
+  },
+  REPONSE_PROFESSEUR: {
+    label: "Décision de l’administration",
+    classe: "bg-gold-100 text-navy-900",
+    message: "Le professeur a répondu. L’administration examine maintenant la demande.",
+  },
+  CLOTUREE: {
+    label: "Réponse disponible",
+    classe: "bg-success-soft text-success",
+    message: "L’administration a terminé le traitement de votre demande.",
+  },
+};
 const formateurDateComplete = new Intl.DateTimeFormat("fr-FR", {
   weekday: "long",
   day: "numeric",
@@ -139,7 +182,7 @@ export default function StudentDashboard({
   presences,
   compteursPresence,
   notes,
-  nombreNotes,
+  reclamations,
   creneaux,
   changerEtablissement,
 }: StudentDashboardProps) {
@@ -173,18 +216,6 @@ export default function StudentDashboard({
     const cours = calendrier.filter((element) => element.jour === jour);
     return cours.length ? [{ jour, cours }] : [];
   });
-  const noteMoyenne =
-    notes.length > 0
-      ? notes.reduce(
-          (total, note) =>
-            total +
-            (note.valeur !== null && note.evaluation.bareme > 0
-              ? ((note.valeur / 100) * 20) / note.evaluation.bareme
-              : 0),
-          0,
-        ) / notes.length
-      : null;
-
   return (
     <div className="mx-auto max-w-7xl">
       <nav
@@ -279,12 +310,10 @@ export default function StudentDashboard({
           <p className="mt-1 text-xs text-ink-muted">Sur {formatFcfa(totalDu)} de frais enregistrés</p>
         </article>
         <article className="rounded-xl border border-border bg-surface-200 p-4">
-          <p className="text-sm text-ink-muted">Notes finalisées</p>
-          <p className="mt-2 text-3xl font-semibold tabular-nums text-navy-900">{nombreNotes}</p>
+          <p className="text-sm text-ink-muted">Notes saisies</p>
+          <p className="mt-2 text-3xl font-semibold tabular-nums text-navy-900">{notes.length}</p>
           <p className="mt-1 text-xs text-ink-muted">
-            {noteMoyenne === null
-              ? "Aucune note verrouillée pour le moment"
-              : `Moyenne des dernières notes affichées : ${nombre.format(noteMoyenne)}/20`}
+            {notes.length === 1 ? "Note enregistrée dans votre dossier" : "Notes enregistrées dans votre dossier"}
           </p>
         </article>
         <article className="rounded-xl border border-border bg-surface-200 p-4">
@@ -494,29 +523,92 @@ export default function StudentDashboard({
         </section>
 
         <section id="resultats" className="scroll-mt-24 rounded-xl border border-border bg-surface-200 p-5 sm:p-6">
-          <SectionTitre icone={GraduationCap} titre="Mes résultats publiés" />
+          <SectionTitre icone={GraduationCap} titre="Mes notes" />
           <p className="mt-2 text-xs leading-relaxed text-ink-muted">
-            Seules les évaluations finalisées par votre établissement sont affichées.
+            Vos notes apparaissent dès leur saisie. Elles restent provisoires jusqu’au verrouillage de l’évaluation par l’établissement.
           </p>
           {notes.length ? (
             <ul className="mt-3 divide-y divide-border">
               {notes.map((note) => (
-                <li key={note.id} className="flex items-center justify-between gap-4 py-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">{note.evaluation.matiere.intitule}</p>
-                    <p className="mt-1 truncate text-xs text-ink-muted">
-                      {note.evaluation.intitule} · {formatDate(note.evaluation.date ?? note.updatedAt)}
+                <li key={note.id} className="py-3">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">{note.evaluation.matiere.intitule}</p>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <p className="truncate text-xs text-ink-muted">
+                          {note.evaluation.intitule} · {formatDate(note.evaluation.date ?? note.updatedAt)}
+                        </p>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            note.evaluation.verrouillee
+                              ? "bg-success-soft text-success"
+                              : "bg-warning-soft text-warning"
+                          }`}
+                        >
+                          {note.evaluation.verrouillee ? "Finalisée" : "Provisoire"}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="shrink-0 rounded-lg bg-surface-100 px-3 py-2 font-mono text-sm font-semibold tabular-nums text-navy-900">
+                      {note.valeur === null ? "—" : nombre.format(note.valeur / 100)}
+                      <span className="font-sans font-normal text-ink-muted">/{note.evaluation.bareme}</span>
                     </p>
                   </div>
-                  <p className="shrink-0 rounded-lg bg-surface-100 px-3 py-2 font-mono text-sm font-semibold tabular-nums text-navy-900">
-                    {note.valeur === null ? "—" : nombre.format(note.valeur / 100)}
-                    <span className="font-sans font-normal text-ink-muted">/{note.evaluation.bareme}</span>
-                  </p>
+                  <details className="group mt-3 rounded-lg border border-border bg-surface-100 px-3.5 py-2.5">
+                    <summary className="cursor-pointer list-none text-xs font-semibold text-navy-900 marker:hidden">
+                      <span className="inline-flex items-center gap-2">
+                        <MessageSquareText size={14} aria-hidden="true" />
+                        Réclamer cette note ou consulter mes demandes
+                      </span>
+                    </summary>
+                    <div className="mt-3 border-t border-border pt-3">
+                      {reclamations
+                        .filter((reclamation) => reclamation.noteId === note.id)
+                        .map((reclamation) => {
+                          const etat = ETATS_RECLAMATION[reclamation.statut];
+                          return (
+                            <article key={reclamation.id} className="mb-3 rounded-md border border-border bg-surface-200 p-3 last:mb-0">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${etat.classe}`}>
+                                  {etat.label}
+                                </span>
+                                <span className="text-[11px] text-ink-muted">{formatDate(reclamation.createdAt)}</span>
+                              </div>
+                              <p className="mt-2 text-xs leading-relaxed text-ink-muted">{etat.message}</p>
+                              <p className="mt-2 whitespace-pre-wrap text-sm">{reclamation.messageEtudiant}</p>
+                              {reclamation.statut === "CLOTUREE" && (
+                                <div className="mt-3 rounded-md bg-success-soft p-3">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wide text-success">
+                                    Réponse de l’administration
+                                  </p>
+                                  <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">
+                                    {reclamation.reponseAdministration}
+                                  </p>
+                                  <p className="mt-2 text-xs font-medium text-ink">
+                                    Note après traitement :{" "}
+                                    {reclamation.valeurFinale === null
+                                      ? "—"
+                                      : `${nombre.format(reclamation.valeurFinale / 100)}/${reclamation.note.evaluation.bareme}`}
+                                    {reclamation.clotureeLe && <> · {formatDate(reclamation.clotureeLe)}</>}
+                                  </p>
+                                </div>
+                              )}
+                            </article>
+                          );
+                        })}
+                      {reclamations.filter(
+                        (reclamation) =>
+                          reclamation.noteId === note.id && reclamation.statut !== "CLOTUREE",
+                      ).length === 0 && (
+                        <ReclamationForm noteId={note.id} />
+                      )}
+                    </div>
+                  </details>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="mt-4 text-sm text-ink-muted">Aucun résultat finalisé à afficher pour le moment.</p>
+            <p className="mt-4 text-sm text-ink-muted">Aucune note n’a encore été saisie pour vos inscriptions actives.</p>
           )}
         </section>
 

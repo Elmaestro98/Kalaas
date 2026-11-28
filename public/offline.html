@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0D1B2A" />
+    <title>Connexion indisponible — Kalaas</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: system-ui, sans-serif;
+        background: #f7f5f0;
+        color: #0d1b2a;
+      }
+
+      body {
+        box-sizing: border-box;
+        display: grid;
+        min-height: 100vh;
+        margin: 0;
+        padding: 2rem;
+        place-items: center;
+      }
+
+      main {
+        width: min(100%, 28rem);
+        padding: 2rem;
+        border: 1px solid #e4dfd3;
+        border-radius: 1rem;
+        background: white;
+      }
+
+      h1 {
+        margin-top: 0;
+      }
+
+      button {
+        min-height: 2.75rem;
+        padding: 0 1rem;
+        border: 0;
+        border-radius: 0.5rem;
+        background: #0d1b2a;
+        color: white;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Vous êtes hors connexion</h1>
+      <p>Kalaas a besoin d’Internet pour afficher les informations à jour de votre établissement.</p>
+      <p>Vos données personnelles ne sont pas enregistrées sur cet appareil pour une consultation hors ligne.</p>
+      <button type="button" onclick="window.location.reload()">Réessayer</button>
+    </main>
+  </body>
+</html>

@@ -95,7 +95,7 @@ export default async function EspaceEtudiantPage({ searchParams }: Props) {
   const inscriptionIds = apprenant?.inscriptions.map((inscription) => inscription.id) ?? [];
   const sessionIds = apprenant?.inscriptions.map((inscription) => inscription.session.id) ?? [];
   const aujourdhui = dateDuJour();
-  const [presences, notes, nombreNotes, repartitionPresences, creneaux] =
+  const [presences, notes, repartitionPresences, creneaux, reclamations] =
     accesActif && apprenant && inscriptionIds.length > 0
       ? await Promise.all([
           prisma.presence.findMany({
@@ -112,10 +112,8 @@ export default async function EspaceEtudiantPage({ searchParams }: Props) {
               inscriptionId: { in: inscriptionIds },
               statut: "NOTEE",
               valeur: { not: null },
-              evaluation: { verrouillee: true },
             },
             orderBy: { updatedAt: "desc" },
-            take: 6,
             select: {
               id: true,
               valeur: true,
@@ -125,17 +123,10 @@ export default async function EspaceEtudiantPage({ searchParams }: Props) {
                   intitule: true,
                   bareme: true,
                   date: true,
+                  verrouillee: true,
                   matiere: { select: { intitule: true } },
                 },
               },
-            },
-          }),
-          prisma.note.count({
-            where: {
-              inscriptionId: { in: inscriptionIds },
-              statut: "NOTEE",
-              valeur: { not: null },
-              evaluation: { verrouillee: true },
             },
           }),
           prisma.presence.groupBy({
@@ -169,8 +160,34 @@ export default async function EspaceEtudiantPage({ searchParams }: Props) {
               },
             },
           }),
+          prisma.reclamationNote.findMany({
+            where: { inscriptionId: { in: inscriptionIds } },
+            orderBy: { createdAt: "desc" },
+            take: 20,
+            select: {
+              id: true,
+              noteId: true,
+              statut: true,
+              messageEtudiant: true,
+              reponseAdministration: true,
+              valeurFinale: true,
+              createdAt: true,
+              clotureeLe: true,
+              note: {
+                select: {
+                  evaluation: {
+                    select: {
+                      intitule: true,
+                      bareme: true,
+                      matiere: { select: { intitule: true } },
+                    },
+                  },
+                },
+              },
+            },
+          }),
         ])
-      : [[], [], 0, [], []];
+      : [[], [], [], [], []];
   const compteursPresence = { PRESENT: 0, ABSENT: 0, RETARD: 0, EXCUSE: 0 };
   for (const repartition of repartitionPresences) {
     compteursPresence[repartition.statut] = repartition._count._all;
@@ -264,7 +281,7 @@ export default async function EspaceEtudiantPage({ searchParams }: Props) {
             presences={presences}
             compteursPresence={compteursPresence}
             notes={notes}
-            nombreNotes={nombreNotes}
+            reclamations={reclamations}
             creneaux={creneaux}
             changerEtablissement={accesDisponibles.length > 1}
           />

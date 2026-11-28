@@ -37,9 +37,12 @@ Un même établissement peut donc proposer « Licence Informatique de gestion �
 | M5 ter — Professeurs | Fiches professeurs (permanents et vacataires, avec ou sans compte), affectation par matière et par classe, suivi des heures programmées / prévues, programmation envoyée par WhatsApp, « Ma semaine » pour le professeur connecté | ✅ |
 | M7 — Notes et UE | Unités d'enseignement par formation (code, semestre, crédits), coefficient par matière, évaluations pondérées (devoir, examen, TP… poids total 100 %, barème libre), grille de saisie des notes sur mobile (absent = 0, dispensé), saisie par le professeur de ses matières ou par la direction, verrouillage par la direction, résultats de la classe : moyenne par matière, UE (coefficients) et semestre (crédits), UE validée à 10 ou par compensation, crédits acquis, moyennes provisoires signalées, relevé de notes PDF (A4, par étudiant ou toute la classe, mention, rang, bilan annuel, filigrane « PROVISOIRE » tant que tout n'est pas verrouillé) | ✅ |
 | M6 — Tableau de bord et documents | Encaissé du jour / du mois, reste à recouvrer ✅ · attestation d'inscription et certificat de scolarité PDF (numéro unique ATT- / CS-, contenu figé, historique sur la fiche étudiant, refus si abandon ou transfert, assiduité sur le certificat) ✅ · exports Excel et PDF du tableau de bord 🔜 | 🟡 |
-| Espace étudiant — première étape | Activation par code individuel à usage unique, génération groupée par la direction, accès au dossier et aux inscriptions actives, révocation d'accès, gestion de la sécurité du compte via Clerk | ✅ |
+| Espace étudiant | Activation par code individuel à usage unique, formations, emploi du temps, assiduité, frais, notes provisoires/finalisées et réclamation de note suivie par l'administration et le professeur, réponse finale communiquée à l'étudiant | ✅ |
+| Application installable (PWA) | Installation depuis le navigateur sur Android et iOS, avec écran hors connexion sans mise en cache des données privées | ✅ |
 
-> **Hors MVP (phase 2)** : délibérations (jury, rattrapages, procès-verbaux) et procès-verbaux, relevés de notes, exceptions d'emploi du temps (cours annulés ou déplacés à une date précise), modules avancés du portail étudiant (emploi du temps, présences, notes et paiements), application mobile native.
+> **Installation sur mobile** : ouvrir Kalaas en HTTPS dans Chrome/Android puis choisir « Installer l’application » ou « Ajouter à l’écran d’accueil ». Sur iPhone/iPad, ouvrir le site dans Safari, toucher Partager puis « Sur l’écran d’accueil ». La PWA nécessite une connexion Internet pour charger les données du compte.
+
+> **Hors MVP (phase 2)** : délibérations (jury, rattrapages, procès-verbaux), relevés de notes, exceptions d'emploi du temps (cours annulés ou déplacés à une date précise), paiements en ligne, application mobile native distribuée via les stores.
 
 ## Le système LMD dans Kalaas
 

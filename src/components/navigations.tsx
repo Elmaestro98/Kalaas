@@ -9,6 +9,7 @@ import {
   GraduationCap,
   ClipboardList,
   LayoutDashboard,
+  MessageSquareText,
   PenLine,
   Receipt,
   Settings,
@@ -59,6 +60,12 @@ export const NAV_SECTIONS: NavSection[] = [
         href: "/grades",
         label: "Notes",
         icon: PenLine,
+        roles: ["DIRECTEUR", "FORMATEUR"],
+      },
+      {
+        href: "/reclamations",
+        label: "Réclamations",
+        icon: MessageSquareText,
         roles: ["DIRECTEUR", "FORMATEUR"],
       },
       {

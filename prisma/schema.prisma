@@ -149,6 +149,13 @@ enum StatutPresence {
   EXCUSE
 }
 
+enum StatutReclamationNote {
+  A_TRAITER
+  CHEZ_PROFESSEUR
+  REPONSE_PROFESSEUR
+  CLOTUREE
+}
+
 enum OriginePointage {
   PROFESSEUR
   ADMINISTRATION
@@ -269,6 +276,7 @@ model Institut {
   compteursDocument   CompteurDocument[]
   vacations           Vacation[]
   compteursVacation   CompteurVacation[]
+  reclamationsNotes   ReclamationNote[]
   depenses            Depense[]
 }
 
@@ -327,6 +335,8 @@ model Membre {
   depensesSaisies     Depense[]            @relation("DepenseSaisie")
   depensesAnnulees    Depense[]            @relation("DepenseAnnulee")
   codesActivationEmis  CodeActivationApprenant[] @relation("CodeActivationEmis")
+  reclamationsTransmises ReclamationNote[]   @relation("ReclamationTransmise")
+  reclamationsTraitees   ReclamationNote[]   @relation("ReclamationTraitee")
 
   @@unique([institutId, utilisateurId])
   @@index([utilisateurId])
@@ -451,6 +461,7 @@ model Enseignant {
   pointages           PointageEnseignant[]
   matieresHabituelles Matiere[]            @relation("ProfesseurHabituel")
   vacations           Vacation[]
+  reclamationsNotes   ReclamationNote[]
 
   @@index([institutId, nom])
 }
@@ -633,6 +644,7 @@ model Inscription {
   appreciations AppreciationMatiere[]
   conseils      ConseilClasse[]
   acquisitions  AcquisitionCompetence[]
+  reclamations  ReclamationNote[]
 
   @@index([institutId])
   @@index([apprenantId])
@@ -1053,10 +1065,43 @@ model Note {
   institut    Institut    @relation(fields: [institutId], references: [id])
   evaluation  Evaluation  @relation(fields: [evaluationId], references: [id])
   inscription Inscription @relation(fields: [inscriptionId], references: [id])
+  reclamations ReclamationNote[]
 
   @@unique([evaluationId, inscriptionId])
   @@index([inscriptionId])
   @@index([institutId])
+}
+
+model ReclamationNote {
+  id                    String               @id @default(cuid())
+  institutId            String
+  noteId                String
+  inscriptionId         String
+  messageEtudiant       String               @db.Text
+  statut                StatutReclamationNote @default(A_TRAITER)
+  valeurInitiale        Int
+  professeurId          String?
+  transmiseParId        String?
+  transmiseLe           DateTime?
+  reponseProfesseur     String?              @db.Text
+  reponseProfesseurLe   DateTime?
+  traiteeParId          String?
+  reponseAdministration String?              @db.Text
+  valeurFinale          Int?
+  clotureeLe            DateTime?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+
+  institut     Institut    @relation(fields: [institutId], references: [id])
+  note         Note        @relation(fields: [noteId], references: [id])
+  inscription  Inscription @relation(fields: [inscriptionId], references: [id])
+  professeur   Enseignant? @relation(fields: [professeurId], references: [id])
+  transmisePar Membre?     @relation("ReclamationTransmise", fields: [transmiseParId], references: [id])
+  traiteePar   Membre?     @relation("ReclamationTraitee", fields: [traiteeParId], references: [id])
+
+  @@index([institutId, statut, createdAt])
+  @@index([noteId, statut])
+  @@index([professeurId, statut])
 }
 
 // Bulletin scolaire : appréciation d'un professeur pour une matière et une période
