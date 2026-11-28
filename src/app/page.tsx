@@ -161,12 +161,6 @@ export default async function HomePage() {
             </a>
           </div>
           <div className="ml-auto flex items-center gap-3">
-            <Link
-              href="/espace-etudiant"
-              className="inline-flex whitespace-nowrap rounded-md border border-border px-2.5 py-2 text-xs font-medium text-ink hover:bg-surface-100 sm:px-3 sm:text-sm"
-            >
-              Espace étudiant
-            </Link>
             {userId ? (
               <>
                 <OrganizationSwitcher />

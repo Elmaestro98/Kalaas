@@ -1,4 +1,7 @@
+"use client";
+
 import Image from "next/image";
+import { useState } from "react";
 
 type TeacherAvatarProps = {
   id: string;
@@ -19,19 +22,23 @@ export default function TeacherAvatar({
   initialsClassName,
   photoSrc,
 }: TeacherAvatarProps) {
+  const source = photoSrc ?? `/teachers/${encodeURIComponent(id)}/photo`;
+  const [sourceEnEchec, setSourceEnEchec] = useState<string | null>(null);
+  const photoChargeable = hasPhoto && sourceEnEchec !== source;
+
   return (
     <span
       className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-navy-900 ${className}`}
       aria-hidden="true"
     >
-      {!hasPhoto && (
+      {!photoChargeable && (
         <span className={`font-semibold text-gold-500 ${initialsClassName}`}>
           {`${prenom[0] ?? ""}${nom[0] ?? ""}`.toUpperCase()}
         </span>
       )}
-      {hasPhoto && (
+      {photoChargeable && (
         <Image
-          src={photoSrc ?? `/teachers/${encodeURIComponent(id)}/photo`}
+          src={source}
           alt=""
           fill
           unoptimized
@@ -39,6 +46,7 @@ export default function TeacherAvatar({
           decoding="async"
           sizes="56px"
           className="object-cover"
+          onError={() => setSourceEnEchec(source)}
         />
       )}
     </span>
