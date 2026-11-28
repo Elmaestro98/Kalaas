@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
+import Image from "next/image";
 import { modifierEtablissement, type ChampEtablissement, type EtatEtablissement } from "./actions";
 import Field, { classeChamp } from "@/components/ui/field";
 import { ORDRE_TYPES, TYPES_ETABLISSEMENT } from "@/lib/etablissement";
@@ -9,14 +10,29 @@ const etatInitial: EtatEtablissement = { erreurs: {}, erreurGenerale: null };
 
 type Valeurs = Record<ChampEtablissement, string>;
 
-export default function EstablishmentForm({ valeursInitiales }: { valeursInitiales: Valeurs }) {
+type EstablishmentFormProps = {
+  valeursInitiales: Valeurs;
+  logoPresent: boolean;
+  signaturePresente: boolean;
+};
+
+export default function EstablishmentForm({
+  valeursInitiales,
+  logoPresent,
+  signaturePresente,
+}: EstablishmentFormProps) {
   const [etat, envoyer, enCours] = useActionState(modifierEtablissement, etatInitial);
   const [v, setV] = useState<Valeurs>(valeursInitiales);
+  const [fichierLogoChoisi, setFichierLogoChoisi] = useState(false);
+  const [fichierSignatureChoisie, setFichierSignatureChoisie] = useState(false);
   const { erreurs } = etat;
 
   const changer = (champ: ChampEtablissement) => (e: { target: { value: string } }) =>
     setV((anciennes) => ({ ...anciennes, [champ]: e.target.value }));
-  const modifie = (Object.keys(v) as ChampEtablissement[]).some((c) => v[c] !== valeursInitiales[c]);
+  const modifie =
+    (Object.keys(v) as ChampEtablissement[]).some((c) => v[c] !== valeursInitiales[c]) ||
+    fichierLogoChoisi ||
+    fichierSignatureChoisie;
 
   const coordonnees = [[v.adresse, v.ville].filter(Boolean).join(", "), v.telephone, v.telephone2].filter(Boolean).join(" · ");
   const mentions = [v.ninea && `NINEA ${v.ninea}`, v.rccm && `RCCM ${v.rccm}`].filter(Boolean).join(" · ");
@@ -101,6 +117,65 @@ export default function EstablishmentForm({ valeursInitiales }: { valeursInitial
             aide: "Facultatif · 200 caractères maximum",
           })}
         </div>
+      </div>
+
+      <div className="grid gap-5 rounded-md border border-border p-4 sm:grid-cols-2">
+        <Field
+          id="logo"
+          label="Logo de l'établissement"
+          hint="Facultatif · JPEG ou PNG · 5 Mo maximum"
+          error={erreurs.logo}
+        >
+          <div className="space-y-3">
+            {logoPresent && (
+              <Image
+                src="/settings/branding/logo"
+                alt="Logo actuel de l'établissement"
+                width={144}
+                height={96}
+                unoptimized
+                className="max-h-24 w-auto rounded border border-border object-contain p-2"
+              />
+            )}
+            <input
+              id="logo"
+              name="logo"
+              type="file"
+              accept="image/jpeg,image/png"
+              onChange={(e) => setFichierLogoChoisi(Boolean(e.target.files?.length))}
+              aria-invalid={!!erreurs.logo || undefined}
+              className={`${classeChamp(erreurs.logo)} file:mr-3 file:rounded-sm file:border-0 file:bg-navy-900 file:px-3 file:py-1.5 file:font-medium file:text-white`}
+            />
+          </div>
+        </Field>
+        <Field
+          id="signature"
+          label="Signature de la direction"
+          hint="Facultatif · idéalement PNG transparent · JPEG ou PNG · 5 Mo maximum"
+          error={erreurs.signature}
+        >
+          <div className="space-y-3">
+            {signaturePresente && (
+              <Image
+                src="/settings/branding/signature"
+                alt="Signature actuelle de la direction"
+                width={144}
+                height={96}
+                unoptimized
+                className="max-h-24 w-auto rounded border border-border object-contain p-2"
+              />
+            )}
+            <input
+              id="signature"
+              name="signature"
+              type="file"
+              accept="image/jpeg,image/png"
+              onChange={(e) => setFichierSignatureChoisie(Boolean(e.target.files?.length))}
+              aria-invalid={!!erreurs.signature || undefined}
+              className={`${classeChamp(erreurs.signature)} file:mr-3 file:rounded-sm file:border-0 file:bg-navy-900 file:px-3 file:py-1.5 file:font-medium file:text-white`}
+            />
+          </div>
+        </Field>
       </div>
 
       {etat.erreurGenerale && (

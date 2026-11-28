@@ -28,8 +28,8 @@ export async function validerVacation(_etat: EtatValidation, formData: FormData)
   const ajustement = lireAjustement(String(formData.get("ajustement") ?? ""));
   const motif = String(formData.get("motif") ?? "").trim();
 
-  if (!estMois(mois) || mois > lireMois(undefined).cle) {
-    return { erreurs: {}, erreurGenerale: "Mois invalide : on ne valide pas un mois à venir." };
+  if (!estMois(mois) || mois >= lireMois(undefined).cle) {
+    return { erreurs: {}, erreurGenerale: "Un bulletin ne peut être validé qu'après la clôture du mois concerné." };
   }
   if (ajustement === null) {
     return { erreurs: { ajustement: "Montant invalide. Exemple : -20000 ou 5000." }, erreurGenerale: null };

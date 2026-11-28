@@ -1,4 +1,4 @@
-import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, Image as PdfImage, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { TYPES_DOCUMENT, accord, civilite, type ContenuDocument, type TypeDocumentSaisie } from "@/lib/documents";
 
 // Couleurs du design system Kalaas (identiques au reçu et au relevé)
@@ -21,7 +21,9 @@ const jour = (iso: string) => dateLongue.format(new Date(`${iso}T00:00:00Z`));
 
 const styles = StyleSheet.create({
   page: { paddingTop: 36, paddingHorizontal: 56, paddingBottom: 56, fontFamily: "Helvetica", fontSize: 11, color: NAVY },
-  entete: { borderBottomWidth: 2, borderBottomColor: GOLD, paddingBottom: 10 },
+  entete: { flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 2, borderBottomColor: GOLD, paddingBottom: 10 },
+  logo: { width: 58, height: 58, objectFit: "contain" },
+  enteteTexte: { flex: 1 },
   etablissement: { fontSize: 15, fontFamily: "Helvetica-Bold" },
   petit: { fontSize: 8, color: GRIS, marginTop: 2 },
   titre: { marginTop: 40, fontSize: 20, fontFamily: "Helvetica-Bold", textAlign: "center", letterSpacing: 1.5 },
@@ -33,8 +35,9 @@ const styles = StyleSheet.create({
   ligne: { marginTop: 4, fontSize: 10.5 },
   gras: { fontFamily: "Helvetica-Bold" },
   motif: { marginTop: 10, fontSize: 9.5, color: GRIS },
-  signature: { marginTop: 40, alignSelf: "flex-end", width: 220 },
-  cachet: { height: 80, borderWidth: 1, borderColor: BORDURE, borderStyle: "dashed", marginTop: 6 },
+  signature: { marginTop: 32, alignSelf: "flex-end", width: 220 },
+  signatureImage: { width: 150, height: 54, objectFit: "contain", objectPosition: "left" },
+  cachet: { height: 64, borderWidth: 1, borderColor: BORDURE, borderStyle: "dashed", marginTop: 6 },
   piedPage: {
     position: "absolute",
     bottom: 24,
@@ -51,7 +54,14 @@ const styles = StyleSheet.create({
 });
 
 export type AttestationPdfProps = {
-  etablissement: { nom: string; coordonnees: string; mentions: string; ville: string | null };
+  etablissement: {
+    nom: string;
+    coordonnees: string;
+    mentions: string;
+    ville: string | null;
+    logo: string | null;
+    signature: string | null;
+  };
   type: TypeDocumentSaisie;
   numero: string;
   motif: string | null;
@@ -72,9 +82,12 @@ export default function AttestationPdf({ etablissement, type, numero, motif, con
     <Document title={`${TYPES_DOCUMENT[type].label} ${numero}`} author={etablissement.nom} creator="Kalaas">
       <Page size="A4" style={styles.page}>
         <View style={styles.entete}>
-          <Text style={styles.etablissement}>{etablissement.nom}</Text>
-          {etablissement.coordonnees ? <Text style={styles.petit}>{etablissement.coordonnees}</Text> : null}
-          {etablissement.mentions ? <Text style={styles.petit}>{etablissement.mentions}</Text> : null}
+          {etablissement.logo ? <PdfImage src={etablissement.logo} style={styles.logo} /> : null}
+          <View style={styles.enteteTexte}>
+            <Text style={styles.etablissement}>{etablissement.nom}</Text>
+            {etablissement.coordonnees ? <Text style={styles.petit}>{etablissement.coordonnees}</Text> : null}
+            {etablissement.mentions ? <Text style={styles.petit}>{etablissement.mentions}</Text> : null}
+          </View>
         </View>
 
         <Text style={styles.titre}>{TYPES_DOCUMENT[type].titre}</Text>
@@ -126,6 +139,7 @@ export default function AttestationPdf({ etablissement, type, numero, motif, con
           <Text>
             Fait à {etablissement.ville ?? "................"}, le {dateLongueDakar.format(dateDelivrance)}
           </Text>
+          {etablissement.signature ? <PdfImage src={etablissement.signature} style={styles.signatureImage} /> : null}
           <Text style={[styles.gras, { marginTop: 6 }]}>Le Directeur</Text>
           <Text style={styles.petit}>Signature et cachet</Text>
           <View style={styles.cachet} />

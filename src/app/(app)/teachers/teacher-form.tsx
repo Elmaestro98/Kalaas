@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import { enregistrerEnseignant, type EtatEnseignant } from "./actions";
 import Field, { classeChamp, idDescription } from "@/components/ui/field";
 import MoneyInput from "@/components/ui/money-input";
+import TeacherAvatar from "@/components/teacher-avatar";
 import type { StatutEnseignantSaisie } from "@/lib/enseignants";
 
 export type ValeursEnseignant = {
@@ -17,6 +18,7 @@ export type ValeursEnseignant = {
   statut: StatutEnseignantSaisie;
   tarifHoraire: number;
   membreId: string;
+  photoPresente: boolean;
 };
 
 type TeacherFormProps = {
@@ -33,7 +35,14 @@ const AIDE_TARIF = "Facultatif · servira au calcul de la paie des vacataires";
 export default function TeacherForm({ valeurs, comptes }: TeacherFormProps) {
   const [etat, envoyer, enCours] = useActionState(enregistrerEnseignant, etatInitial);
   const [v, setV] = useState(valeurs);
+  const [photoApercu, setPhotoApercu] = useState<string | null>(null);
   const erreurs = etat.erreurs;
+
+  useEffect(() => {
+    return () => {
+      if (photoApercu) URL.revokeObjectURL(photoApercu);
+    };
+  }, [photoApercu]);
 
   function champ<K extends keyof ValeursEnseignant>(cle: K, valeur: ValeursEnseignant[K]) {
     setV((ancien) => ({ ...ancien, [cle]: valeur }));
@@ -67,6 +76,47 @@ export default function TeacherForm({ valeurs, comptes }: TeacherFormProps) {
   return (
     <form action={envoyer} className="space-y-6">
       {v.id && <input type="hidden" name="id" value={v.id} />}
+
+      <Field
+        id="photo"
+        label="Photo du professeur"
+        hint="Facultatif · JPEG, PNG ou WebP · 5 Mo maximum"
+        error={erreurs.photo}
+      >
+        <div className="flex items-center gap-4">
+          <TeacherAvatar
+            id={v.id ?? "nouveau"}
+            prenom={v.prenom}
+            nom={v.nom}
+            hasPhoto={Boolean(photoApercu || (v.id && valeurs.photoPresente))}
+            photoSrc={photoApercu ?? undefined}
+            className="size-16"
+            initialsClassName="text-lg"
+          />
+          <div className="min-w-0 flex-1">
+            <input
+              id="photo"
+              name="photo"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) => {
+                const fichier = e.target.files?.[0] ?? null;
+                setPhotoApercu(fichier ? URL.createObjectURL(fichier) : null);
+              }}
+              aria-invalid={!!erreurs.photo || undefined}
+              aria-describedby={idDescription("photo", erreurs.photo, "Facultatif · 5 Mo maximum")}
+              className={`${classeChamp(erreurs.photo)} file:mr-3 file:rounded-sm file:border-0 file:bg-navy-900 file:px-3 file:py-1.5 file:font-medium file:text-white`}
+            />
+            <p className="mt-1 text-xs text-ink-muted">
+              {photoApercu
+                ? "La photo remplace les initiales de l’avatar."
+                : valeurs.photoPresente
+                  ? "Une photo est déjà enregistrée. Choisissez un fichier pour la remplacer."
+                  : "Ajoutez une photo pour remplacer l’avatar par défaut."}
+            </p>
+          </div>
+        </div>
+      </Field>
 
       <div className="grid gap-5 sm:grid-cols-2">
         {texte("prenom", "Prénom", { requis: true })}

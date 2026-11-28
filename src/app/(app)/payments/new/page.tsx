@@ -6,6 +6,7 @@ import { vocabulaire } from "@/lib/etablissement";
 import { formatFcfa } from "@/lib/format";
 import { resumeFinancier } from "@/lib/echeancier";
 import PaymentForm, { type EcheancePayable } from "./payment-form";
+import StudentAvatar from "@/components/student-avatar";
 
 type NewPaymentPageProps = {
   searchParams: Promise<{ q?: string; apprenant?: string }>;
@@ -64,9 +65,14 @@ export default async function NewPaymentPage({ searchParams }: NewPaymentPagePro
         <h1 className="mt-3 mb-6 text-2xl font-semibold lg:text-3xl">Nouvel encaissement</h1>
 
         <div className="mb-4 flex items-center gap-3 rounded-lg border border-border bg-surface-200 p-4">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-navy-900 text-sm font-semibold text-gold-500">
-            {`${apprenant.prenom[0] ?? ""}${apprenant.nom[0] ?? ""}`.toUpperCase()}
-          </span>
+          <StudentAvatar
+            id={apprenant.id}
+            prenom={apprenant.prenom}
+            nom={apprenant.nom}
+            hasPhoto={Boolean(apprenant.photoStoragePath)}
+            className="size-11"
+            initialsClassName="text-sm"
+          />
           <div className="min-w-0 flex-1">
             <p className="font-semibold">
               {apprenant.prenom} {apprenant.nom}
@@ -127,8 +133,9 @@ export default async function NewPaymentPage({ searchParams }: NewPaymentPagePro
   const resultats = apprenants
     .map((a) => ({
       id: a.id,
-      nom: `${a.prenom} ${a.nom}`,
-      initiales: `${a.prenom[0] ?? ""}${a.nom[0] ?? ""}`.toUpperCase(),
+      prenom: a.prenom,
+      nom: a.nom,
+      hasPhoto: Boolean(a.photoStoragePath),
       formation: a.inscriptions[0]?.session.formation.intitule ?? a.telephone,
       resume: resumeFinancier(a.inscriptions.flatMap((i) => i.echeances)),
     }))
@@ -172,11 +179,16 @@ export default async function NewPaymentPage({ searchParams }: NewPaymentPagePro
                 href={`/payments/new?apprenant=${r.id}`}
                 className="flex items-center gap-3 px-4 py-3 text-ink hover:bg-gold-100/50"
               >
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-navy-900 text-sm font-semibold text-gold-500">
-                  {r.initiales}
-                </span>
+                <StudentAvatar
+                  id={r.id}
+                  prenom={r.prenom}
+                  nom={r.nom}
+                  hasPhoto={r.hasPhoto}
+                  className="size-10"
+                  initialsClassName="text-sm"
+                />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{r.nom}</span>
+                  <span className="block truncate font-semibold">{r.prenom} {r.nom}</span>
                   <span className="block truncate text-xs text-ink-muted">{r.formation}</span>
                 </span>
                 <span className="text-right">

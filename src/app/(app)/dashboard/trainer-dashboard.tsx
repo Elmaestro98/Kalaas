@@ -3,6 +3,7 @@ import { CalendarDays, ClipboardCheck, Download, MapPin } from "lucide-react";
 import { dateDuJour } from "@/lib/echeancier";
 import { dateIso } from "@/lib/presences";
 import { getContexte } from "@/lib/tenant";
+import PointageButton from "../attendance/pointage-button";
 import {
   JOURS,
   creneauxDuJour,
@@ -22,8 +23,16 @@ export default async function TrainerDashboard() {
   const programmation = fiche ? await chargerEmploiDuTemps(db, "enseignant", fiche.id) : null;
 
   const aujourdhui = jourActuel();
+  const date = dateDuJour();
   const libelleJour = JOURS.find((j) => j.valeur === aujourdhui)?.label ?? "";
   const coursDuJour = programmation ? creneauxDuJour(programmation.creneaux, aujourdhui) : [];
+  const pointages = fiche && coursDuJour.length
+    ? await db.pointageEnseignant.findMany({
+        where: { enseignantId: fiche.id, date, creneauId: { in: coursDuJour.map((cours) => cours.id) } },
+        select: { creneauId: true, annuleLe: true },
+      })
+    : [];
+  const pointagesDuJour = new Map(pointages.map((pointage) => [pointage.creneauId, Boolean(pointage.annuleLe)]));
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -98,12 +107,18 @@ export default async function TrainerDashboard() {
                       </span>
                     )}
                     <Link
-                      href={`/attendance/call?creneau=${c.id}&date=${dateIso(dateDuJour())}`}
+                      href={`/attendance/call?creneau=${c.id}&date=${dateIso(date)}`}
                       className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-action px-4 text-sm font-medium text-on-action hover:bg-action-hover sm:w-auto"
                     >
                       <ClipboardCheck size={16} aria-hidden="true" />
                       Faire l&apos;appel
                     </Link>
+                    <PointageButton
+                      creneauId={c.id}
+                      date={dateIso(date)}
+                      pointe={pointagesDuJour.has(c.id) && !pointagesDuJour.get(c.id)}
+                      annule={pointagesDuJour.get(c.id) === true}
+                    />
                   </li>
                 ))}
               </ol>
@@ -112,7 +127,7 @@ export default async function TrainerDashboard() {
 
           <section className="mt-6">
             <h2 className="mb-3 font-semibold">Ma semaine</h2>
-            <WeekGrid creneaux={programmation.creneaux} peutModifier={false} />
+            <WeekGrid creneaux={programmation.creneaux} peutModifier={false} jourInitial={aujourdhui} />
           </section>
         </>
       )}

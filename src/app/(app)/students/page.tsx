@@ -10,6 +10,8 @@ import {
   type StatutFinancier,
 } from "@/lib/echeancier";
 import Badge from "@/components/ui/badge";
+import StudentAvatar from "@/components/student-avatar";
+import PortalCodesPanel from "./portal-codes-panel";
 
 type StudentsPageProps = {
   searchParams: Promise<{ q?: string; statut?: string }>;
@@ -22,48 +24,63 @@ const ONGLETS: { valeur: StatutFinancier | "TOUS"; label: string }[] = [
   { valeur: "SOLDE", label: "Soldés" },
 ];
 
-function initiales(prenom: string, nom: string) {
-  return `${prenom[0] ?? ""}${nom[0] ?? ""}`.toUpperCase();
-}
-
 export default async function StudentsPage({ searchParams }: StudentsPageProps) {
-  const { institut, db } = await exigerRole("DIRECTEUR", "CAISSIER");
+  const { institut, membre, db } = await exigerRole("DIRECTEUR", "CAISSIER");
   const mots = vocabulaire(institut.typeEtablissement);
   const { q = "", statut = "TOUS" } = await searchParams;
   const recherche = q.trim();
+  const maintenant = new Date();
 
-  const apprenants = await db.apprenant.findMany({
-    where: recherche
-      ? {
-          OR: [
-            { nom: { contains: recherche, mode: "insensitive" } },
-            { prenom: { contains: recherche, mode: "insensitive" } },
-            { matricule: { contains: recherche, mode: "insensitive" } },
-            { telephone: { contains: recherche } },
-          ],
-        }
-      : undefined,
-    orderBy: [{ nom: "asc" }, { prenom: "asc" }],
-    take: 200,
-    include: {
-      inscriptions: {
-        where: { statut: { in: ["ACTIVE", "TERMINEE"] } },
-        orderBy: { date: "desc" },
-        include: {
-          session: {
-            select: {
-              nom: true,
-              formation: { select: { intitule: true } },
-              anneeAcademique: { select: { libelle: true } },
+  const [apprenants, nbCodesEligibles] = await Promise.all([
+    db.apprenant.findMany({
+      where: recherche
+        ? {
+            OR: [
+              { nom: { contains: recherche, mode: "insensitive" } },
+              { prenom: { contains: recherche, mode: "insensitive" } },
+              { matricule: { contains: recherche, mode: "insensitive" } },
+              { telephone: { contains: recherche } },
+            ],
+          }
+        : undefined,
+      orderBy: [{ nom: "asc" }, { prenom: "asc" }],
+      take: 200,
+      include: {
+        inscriptions: {
+          where: { statut: { in: ["ACTIVE", "TERMINEE"] } },
+          orderBy: { date: "desc" },
+          include: {
+            session: {
+              select: {
+                nom: true,
+                formation: { select: { intitule: true } },
+                anneeAcademique: { select: { libelle: true } },
+              },
             },
-          },
-          echeances: {
-            select: { montantDu: true, montantPaye: true, dateLimite: true, statut: true },
+            echeances: {
+              select: { montantDu: true, montantPaye: true, dateLimite: true, statut: true },
+            },
           },
         },
       },
-    },
-  });
+    }),
+    membre.role === "DIRECTEUR"
+      ? db.apprenant.count({
+          where: {
+            inscriptions: { some: { statut: "ACTIVE" } },
+            accesPortail: null,
+            codesActivation: {
+              none: {
+                institutId: institut.id,
+                utiliseLe: null,
+                revoqueLe: null,
+                expireLe: { gt: maintenant },
+              },
+            },
+          },
+        })
+      : Promise.resolve(0),
+  ]);
 
   const lignes = apprenants.map((a) => {
     const resume = resumeFinancier(a.inscriptions.flatMap((i) => i.echeances));
@@ -71,6 +88,7 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
       id: a.id,
       prenom: a.prenom,
       nom: a.nom,
+      hasPhoto: Boolean(a.photoStoragePath),
       matricule: a.matricule,
       telephone: a.telephone,
       formation: a.inscriptions[0]
@@ -142,6 +160,8 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
         </div>
       </div>
 
+      {membre.role === "DIRECTEUR" && <PortalCodesPanel nbEligibles={nbCodesEligibles} />}
+
       <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center">
         <nav aria-label="Filtrer par statut" className="flex gap-1 defilement-masque overflow-x-auto rounded-md border border-border bg-surface-200 p-1">
           {ONGLETS.map((o) => {
@@ -211,9 +231,14 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
                     <tr key={l.id} className="hover:bg-gold-100/50">
                       <td className="px-4 py-3">
                         <Link href={`/students/${l.id}`} className="flex items-center gap-3 text-ink">
-                          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-navy-900 text-xs font-semibold text-gold-500">
-                            {initiales(l.prenom, l.nom)}
-                          </span>
+                          <StudentAvatar
+                            id={l.id}
+                            prenom={l.prenom}
+                            nom={l.nom}
+                            hasPhoto={l.hasPhoto}
+                            className="size-9"
+                            initialsClassName="text-xs"
+                          />
                           <span>
                             <span className="block font-semibold">
                               {l.prenom} {l.nom}
@@ -253,9 +278,14 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
                   href={`/students/${l.id}`}
                   className="flex items-center gap-3 rounded-lg border border-border bg-surface-200 p-4 text-ink"
                 >
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-navy-900 text-sm font-semibold text-gold-500">
-                    {initiales(l.prenom, l.nom)}
-                  </span>
+                  <StudentAvatar
+                    id={l.id}
+                    prenom={l.prenom}
+                    nom={l.nom}
+                    hasPhoto={l.hasPhoto}
+                    className="size-10"
+                    initialsClassName="text-sm"
+                  />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">
                       {l.prenom} {l.nom}

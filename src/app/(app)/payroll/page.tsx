@@ -23,7 +23,7 @@ export default async function PayrollPage({ searchParams }: PayrollPageProps) {
   const estDirecteur = membre.role === "DIRECTEUR";
   const { mois } = await searchParams;
   const { debut, fin, cle } = lireMois(mois);
-  const moisFutur = cle > lireMois(undefined).cle;
+  const moisNonCloture = cle >= lireMois(undefined).cle;
 
   const [lignes, vacations] = await Promise.all([
     etatDesHeures(db, debut, fin),
@@ -48,7 +48,7 @@ export default async function PayrollPage({ searchParams }: PayrollPageProps) {
     <div className="mx-auto max-w-5xl">
       <h1 className="text-2xl font-semibold lg:text-3xl">Paie des vacataires</h1>
       <p className="mt-1 text-sm text-ink-muted">
-        Heures faites (appels enregistrés) × tarif horaire. Validez le bulletin, puis enregistrez le paiement.
+        Heures pointées ou régularisées par la direction × tarif horaire. Validez le bulletin, puis enregistrez le paiement.
       </p>
 
       <div className="mt-6 flex items-center gap-2">
@@ -89,9 +89,9 @@ export default async function PayrollPage({ searchParams }: PayrollPageProps) {
 
       {/* Bulletins à valider */}
       <h2 className="mt-8 text-lg font-semibold">À valider</h2>
-      {moisFutur ? (
+      {moisNonCloture ? (
         <p className="mt-3 rounded-lg border border-dashed border-border bg-surface-200 p-6 text-center text-sm text-ink-muted">
-          Ce mois n&apos;a pas encore commencé.
+          La validation est disponible après la fin du mois, afin que tous les pointages puissent être enregistrés.
         </p>
       ) : aValider.length === 0 ? (
         <p className="mt-3 rounded-lg border border-dashed border-border bg-surface-200 p-6 text-center text-sm text-ink-muted">
@@ -113,10 +113,10 @@ export default async function PayrollPage({ searchParams }: PayrollPageProps) {
                       {l.tarifHoraire ? `${formatFcfa(l.tarifHoraire)} / h` : "pas de tarif horaire"}
                     </p>
                   </div>
-                  {l.coursSansAppel > 0 && (
+                  {l.coursSansPointage > 0 && (
                     <span className="flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 text-xs font-semibold text-warning">
                       <AlertTriangle size={14} aria-hidden="true" />
-                      {l.coursSansAppel} sans appel
+                      {l.coursSansPointage} sans pointage
                     </span>
                   )}
                   <span className="w-32 text-right text-lg font-bold tabular-nums">
@@ -168,8 +168,8 @@ export default async function PayrollPage({ searchParams }: PayrollPageProps) {
       )}
 
       <p className="mt-4 text-xs text-ink-muted">
-        Un cours « sans appel » n&apos;est pas compté : faites l&apos;appel depuis la page Présences avant de valider.
-        Une fois validé, le bulletin est figé, même si les heures changent ensuite.
+        Un cours sans pointage n&apos;est pas rémunéré. La direction peut régulariser un oubli dans l&apos;état des heures;
+        tout bulletin validé reste figé.
       </p>
     </div>
   );

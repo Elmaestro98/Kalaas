@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
+import { CheckCheck, Search } from "lucide-react";
 import { enregistrerAppel, type EtatAppel } from "./actions";
 import { STATUTS_PRESENCE, compter, type StatutPresence } from "@/lib/presences";
 
@@ -27,8 +28,16 @@ export default function CallForm({ creneauId, date, lignes, dejaFait }: CallForm
   const [statuts, setStatuts] = useState<Record<string, StatutPresence>>(() =>
     Object.fromEntries(lignes.map((l) => [l.inscriptionId, l.statut])),
   );
+  const [recherche, setRecherche] = useState("");
 
   const compteurs = compter(Object.values(statuts));
+  const lignesFiltrees = useMemo(() => {
+    const terme = recherche.trim().toLocaleLowerCase("fr");
+    if (!terme) return lignes;
+    return lignes.filter((ligne) =>
+      `${ligne.nom} ${ligne.matricule ?? ""}`.toLocaleLowerCase("fr").includes(terme),
+    );
+  }, [lignes, recherche]);
 
   function tousPresents() {
     setStatuts(Object.fromEntries(lignes.map((l) => [l.inscriptionId, "PRESENT" as const])));
@@ -38,26 +47,49 @@ export default function CallForm({ creneauId, date, lignes, dejaFait }: CallForm
     <form action={envoyer} className="pb-24 lg:pb-0">
       <input type="hidden" name="creneauId" value={creneauId} />
       <input type="hidden" name="date" value={date} />
+      {lignes.map((ligne) => (
+        <input key={ligne.inscriptionId} type="hidden" name={`p_${ligne.inscriptionId}`} value={statuts[ligne.inscriptionId]} />
+      ))}
 
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-ink-muted">
-          <b className="text-success">{compteurs.PRESENT} présents</b> · <b className="text-danger">{compteurs.ABSENT} absents</b>
-          {compteurs.RETARD > 0 && <> · {compteurs.RETARD} en retard</>}
-          {compteurs.EXCUSE > 0 && <> · {compteurs.EXCUSE} excusés</>}
-        </p>
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {([
+          ["PRESENT", "Présents", "text-success", "bg-success-soft"],
+          ["ABSENT", "Absents", "text-danger", "bg-danger-soft"],
+          ["RETARD", "En retard", "text-warning", "bg-warning-soft"],
+          ["EXCUSE", "Excusés", "text-info", "bg-info-soft"],
+        ] as const).map(([statut, libelle, couleur, fond]) => (
+          <div key={statut} className={`rounded-md border border-border ${fond} px-3 py-2`}>
+            <p className={`text-lg font-semibold tabular-nums ${couleur}`}>{compteurs[statut]}</p>
+            <p className="text-xs text-ink-muted">{libelle}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <label className="relative block flex-1 sm:max-w-sm">
+          <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
+          <input
+            type="search"
+            value={recherche}
+            onChange={(event) => setRecherche(event.target.value)}
+            placeholder="Rechercher un apprenant ou matricule"
+            aria-label="Rechercher un apprenant"
+            className="h-11 w-full rounded-md border border-border bg-surface-100 pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-700"
+          />
+        </label>
         <button
           type="button"
           onClick={tousPresents}
-          className="h-9 cursor-pointer rounded-md border border-border bg-surface-200 px-3 text-sm font-medium hover:bg-surface-100"
+          className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-success/40 bg-success-soft px-4 text-sm font-semibold text-success hover:border-success"
         >
-          Tous présents
+          <CheckCheck size={17} aria-hidden="true" />
+          Marquer tous présents
         </button>
       </div>
 
       <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface-200">
-        {lignes.map((l) => (
+        {lignesFiltrees.map((l) => (
           <li key={l.inscriptionId} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-            <input type="hidden" name={`p_${l.inscriptionId}`} value={statuts[l.inscriptionId]} />
             <div className="min-w-40 flex-1">
               <p className="font-medium">{l.nom}</p>
               <p className="text-xs text-ink-muted">
@@ -94,6 +126,11 @@ export default function CallForm({ creneauId, date, lignes, dejaFait }: CallForm
           </li>
         ))}
       </ul>
+      {lignesFiltrees.length === 0 && (
+        <p className="rounded-b-lg border-x border-b border-border bg-surface-200 px-4 py-6 text-center text-sm text-ink-muted">
+          Aucun apprenant ne correspond à cette recherche.
+        </p>
+      )}
 
       <p className="mt-2 text-xs text-ink-muted">P = présent · A = absent · R = en retard · E = excusé</p>
 

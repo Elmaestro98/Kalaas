@@ -27,6 +27,7 @@ export default async function CoursesPage() {
 
   const lignesSessions: LigneSession[] = sessions.map((s) => ({
     id: s.id,
+    exportHref: `/courses/sessions/${encodeURIComponent(s.id)}/students/export`,
     nom: s.nom,
     formation: s.formation.intitule,
     annee: s.anneeAcademique?.libelle ?? null,

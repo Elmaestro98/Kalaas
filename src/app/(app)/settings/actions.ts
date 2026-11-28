@@ -8,6 +8,12 @@ import { prisma } from "@/lib/prisma";
 import { clerkClient } from "@clerk/nextjs/server";
 import { normaliserTelephone } from "@/lib/telephone";
 import { nbPeriodes, verifierDatesPeriodes, type DatesPeriode } from "@/lib/bulletins";
+import {
+  ErreurAssetEtablissement,
+  supprimerAssetEtablissement,
+  televerserAssetEtablissement,
+  validerAssetEtablissement,
+} from "@/lib/assets-etablissement";
 
 // ─── Informations de l'établissement (en-tête des reçus et documents) ───
 
@@ -29,33 +35,51 @@ const schemaEtablissement = z.object({
 });
 
 export type ChampEtablissement = keyof z.infer<typeof schemaEtablissement>;
-export type EtatEtablissement = { erreurs: Partial<Record<ChampEtablissement, string>>; erreurGenerale: string | null };
+export type EtatEtablissement = {
+  erreurs: Partial<Record<ChampEtablissement | "logo" | "signature", string>>;
+  erreurGenerale: string | null;
+};
 
 export async function modifierEtablissement(_etat: EtatEtablissement, formData: FormData): Promise<EtatEtablissement> {
   const { institut, membre } = await exigerRole("DIRECTEUR");
 
+  const fichierLogoValue = formData.get("logo");
+  const fichierSignatureValue = formData.get("signature");
+  const fichierLogo =
+    fichierLogoValue instanceof File && fichierLogoValue.size > 0 ? fichierLogoValue : null;
+  const fichierSignature =
+    fichierSignatureValue instanceof File && fichierSignatureValue.size > 0 ? fichierSignatureValue : null;
+  const erreursAsset: EtatEtablissement["erreurs"] = {};
+
+  if (fichierLogoValue !== null && !(fichierLogoValue instanceof File)) {
+    erreursAsset.logo = "Fichier de logo invalide.";
+  }
+  if (fichierSignatureValue !== null && !(fichierSignatureValue instanceof File)) {
+    erreursAsset.signature = "Fichier de signature invalide.";
+  }
+  for (const [type, fichier] of [["logo", fichierLogo], ["signature", fichierSignature]] as const) {
+    if (!fichier) continue;
+    try {
+      await validerAssetEtablissement(fichier);
+    } catch (error) {
+      erreursAsset[type] =
+        error instanceof ErreurAssetEtablissement ? error.message : "Impossible de vérifier ce fichier.";
+    }
+  }
+
   const resultat = schemaEtablissement.safeParse(Object.fromEntries(formData));
-  if (!resultat.success) {
-    const { fieldErrors } = z.flattenError(resultat.error);
-    const erreurs: EtatEtablissement["erreurs"] = {};
-    for (const [champ, messages] of Object.entries(fieldErrors)) {
-      if (messages?.[0]) erreurs[champ as ChampEtablissement] = messages[0];
+  if (!resultat.success || Object.keys(erreursAsset).length > 0) {
+    const erreurs: EtatEtablissement["erreurs"] = { ...erreursAsset };
+    if (!resultat.success) {
+      const { fieldErrors } = z.flattenError(resultat.error);
+      for (const [champ, messages] of Object.entries(fieldErrors)) {
+        if (messages?.[0]) erreurs[champ as ChampEtablissement] = messages[0];
+      }
     }
     return { erreurs, erreurGenerale: null };
   }
   const d = resultat.data;
 
-  const donnees = {
-    nom: d.nom,
-    typeEtablissement: d.typeEtablissement,
-    ville: d.ville,
-    adresse: d.adresse || null,
-    telephone: normaliserTelephone(d.telephone),
-    telephone2: d.telephone2 ? normaliserTelephone(d.telephone2) : null,
-    ninea: d.ninea || null,
-    rccm: d.rccm || null,
-    piedRecu: d.piedRecu || null,
-  };
   const avant = {
     nom: institut.nom,
     typeEtablissement: institut.typeEtablissement,
@@ -66,23 +90,82 @@ export async function modifierEtablissement(_etat: EtatEtablissement, formData: 
     ninea: institut.ninea,
     rccm: institut.rccm,
     piedRecu: institut.piedRecu,
+    logoStoragePath: institut.logoStoragePath,
+    signatureStoragePath: institut.signatureStoragePath,
   };
 
-  // Institut n'est pas un modèle « tenant » : client brut, établissement du contexte ciblé explicitement
-  await prisma.$transaction([
-    prisma.institut.update({ where: { id: institut.id }, data: donnees }),
-    prisma.journalAudit.create({
-      data: {
-        institutId: institut.id,
-        auteurId: membre.utilisateurId,
-        action: "ETABLISSEMENT_MODIFIE",
-        entite: "Institut",
-        entiteId: institut.id,
-        avant,
-        apres: donnees,
-      },
-    }),
-  ]);
+  let nouveauLogoPath: string | null = null;
+  let nouvelleSignaturePath: string | null = null;
+  try {
+    if (fichierLogo) {
+      nouveauLogoPath = await televerserAssetEtablissement(institut.id, "logo", fichierLogo);
+    }
+    if (fichierSignature) {
+      nouvelleSignaturePath = await televerserAssetEtablissement(institut.id, "signature", fichierSignature);
+    }
+
+    const donnees = {
+      nom: d.nom,
+      typeEtablissement: d.typeEtablissement,
+      ville: d.ville,
+      adresse: d.adresse || null,
+      telephone: normaliserTelephone(d.telephone),
+      telephone2: d.telephone2 ? normaliserTelephone(d.telephone2) : null,
+      ninea: d.ninea || null,
+      rccm: d.rccm || null,
+      piedRecu: d.piedRecu || null,
+      ...(nouveauLogoPath ? { logoStoragePath: nouveauLogoPath } : {}),
+      ...(nouvelleSignaturePath ? { signatureStoragePath: nouvelleSignaturePath } : {}),
+    };
+
+    // Institut n'est pas un modèle « tenant » : ciblage explicite du contexte actif.
+    await prisma.$transaction([
+      prisma.institut.update({ where: { id: institut.id }, data: donnees }),
+      prisma.journalAudit.create({
+        data: {
+          institutId: institut.id,
+          auteurId: membre.utilisateurId,
+          action: "ETABLISSEMENT_MODIFIE",
+          entite: "Institut",
+          entiteId: institut.id,
+          avant,
+          apres: donnees,
+        },
+      }),
+    ]);
+  } catch (error) {
+    for (const [type, chemin] of [
+      ["logo", nouveauLogoPath],
+      ["signature", nouvelleSignaturePath],
+    ] as const) {
+      if (!chemin) continue;
+      try {
+        await supprimerAssetEtablissement(institut.id, type, chemin);
+      } catch (erreurNettoyage) {
+        console.error(`Nettoyage du fichier ${type} après échec de sauvegarde impossible`, erreurNettoyage);
+      }
+    }
+    console.error("Enregistrement des informations de l'établissement impossible", error);
+    return {
+      erreurs: {},
+      erreurGenerale:
+        error instanceof ErreurAssetEtablissement
+          ? error.message
+          : "L'enregistrement a échoué. Vérifiez le stockage Supabase puis réessayez.",
+    };
+  }
+
+  for (const [type, ancien, nouveau] of [
+    ["logo", avant.logoStoragePath, nouveauLogoPath],
+    ["signature", avant.signatureStoragePath, nouvelleSignaturePath],
+  ] as const) {
+    if (!ancien || !nouveau || ancien === nouveau) continue;
+    try {
+      await supprimerAssetEtablissement(institut.id, type, ancien);
+    } catch (error) {
+      console.error(`Suppression de l'ancien fichier ${type} impossible`, error);
+    }
+  }
 
   // Le même nom dans le sélecteur d'établissement (organisation Clerk) : sans effet bloquant si Clerk échoue
   if (d.nom !== institut.nom) {
@@ -96,6 +179,7 @@ export async function modifierEtablissement(_etat: EtatEtablissement, formData: 
 
   await flash("Informations de l'établissement enregistrées.");
   revalidatePath("/", "layout");
+  revalidatePath("/documents", "layout");
   return { erreurs: {}, erreurGenerale: null };
 }
 

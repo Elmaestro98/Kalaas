@@ -5,6 +5,10 @@ import { formatFcfa } from "@/lib/format";
 import { STATUT_ENSEIGNANT } from "@/lib/enseignants";
 import { etatDesHeures, lireMois } from "@/lib/heures-donnees";
 import Badge from "@/components/ui/badge";
+import { formatDate } from "@/lib/format";
+import { formatHeure } from "@/lib/emploi-du-temps";
+import { dateIso } from "@/lib/presences";
+import { AnnulerPointageForm, RegulariserPointageForm } from "./pointage-admin-forms";
 
 type HoursPageProps = {
   searchParams: Promise<{ mois?: string }>;
@@ -24,7 +28,7 @@ export default async function HoursPage({ searchParams }: HoursPageProps) {
   const lignes = await etatDesHeures(db, debut, fin);
   const totalHeures = Math.round(lignes.reduce((s, l) => s + l.heures, 0) * 10) / 10;
   const totalMontant = lignes.reduce((s, l) => s + (l.montant ?? 0), 0);
-  const totalSansAppel = lignes.reduce((s, l) => s + l.coursSansAppel, 0);
+  const totalSansPointage = lignes.reduce((s, l) => s + l.coursSansPointage, 0);
 
   const precedent = cleMois(new Date(Date.UTC(debut.getUTCFullYear(), debut.getUTCMonth() - 1, 1)));
   const suivant = cleMois(fin);
@@ -41,7 +45,7 @@ export default async function HoursPage({ searchParams }: HoursPageProps) {
         <div className="min-w-56 flex-1">
           <h1 className="text-2xl font-semibold lg:text-3xl">État des heures</h1>
           <p className="mt-1 text-sm text-ink-muted">
-            Heures réellement faites (cours dont l&apos;appel a été enregistré) × tarif horaire.
+            Heures rémunérées = cours confirmés par le professeur ou régularisés par la direction, × tarif horaire.
           </p>
         </div>
         <a
@@ -83,9 +87,9 @@ export default async function HoursPage({ searchParams }: HoursPageProps) {
           <p className="mt-1 text-xs text-ink-muted">professeurs avec un tarif horaire</p>
         </div>
         <div className="rounded-lg border border-border bg-surface-200 p-5">
-          <p className="text-sm text-ink-muted">Cours sans appel</p>
-          <p className={`mt-1 text-3xl font-bold tabular-nums ${totalSansAppel ? "text-warning" : ""}`}>{totalSansAppel}</p>
-          <p className="mt-1 text-xs text-ink-muted">non comptés tant que l&apos;appel n&apos;est pas fait</p>
+          <p className="text-sm text-ink-muted">Pointages manquants</p>
+          <p className={`mt-1 text-3xl font-bold tabular-nums ${totalSansPointage ? "text-warning" : ""}`}>{totalSansPointage}</p>
+          <p className="mt-1 text-xs text-ink-muted">non comptés avant régularisation</p>
         </div>
       </div>
 
@@ -109,10 +113,10 @@ export default async function HoursPage({ searchParams }: HoursPageProps) {
                     {l.coursFaits} cours faits · {l.tarifHoraire ? `${formatFcfa(l.tarifHoraire)} / h` : "pas de tarif horaire"}
                   </p>
                 </div>
-                {l.coursSansAppel > 0 && (
+                {l.coursSansPointage > 0 && (
                   <span className="flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 text-xs font-semibold text-warning">
                     <AlertTriangle size={14} aria-hidden="true" />
-                    {l.coursSansAppel} sans appel
+                    {l.coursSansPointage} sans pointage
                   </span>
                 )}
                 <span className="w-20 text-right font-semibold tabular-nums">{l.heures} h</span>
@@ -120,6 +124,62 @@ export default async function HoursPage({ searchParams }: HoursPageProps) {
                   {l.montant !== null ? formatFcfa(l.montant) : "—"}
                 </span>
               </div>
+              {(l.coursManquants.length > 0 || l.pointages.length > 0) && (
+                <details className="mt-3 border-t border-border pt-3">
+                  <summary className="cursor-pointer text-sm font-medium text-ink">
+                    Détail des pointages · {l.coursFaits} confirmé{l.coursFaits > 1 ? "s" : ""} ·{" "}
+                    {l.coursSansPointage} à régulariser
+                  </summary>
+                  {l.coursManquants.length > 0 && (
+                    <div className="mt-3 space-y-3">
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-warning">Cours terminés sans pointage</h3>
+                      {l.coursManquants.map((cours) => (
+                        <div key={`${cours.creneauId}-${cours.date.toISOString()}`} className="rounded-md border border-warning/30 bg-warning-soft/40 p-3">
+                          <p className="text-sm font-medium">{cours.matiere} · {cours.classe}</p>
+                          <p className="mt-1 text-xs text-ink-muted">
+                            {formatDate(cours.date)} · {formatHeure(cours.heureDebut)}–{formatHeure(cours.heureFin)}
+                          </p>
+                          <RegulariserPointageForm creneauId={cours.creneauId} date={dateIso(cours.date)} />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {l.pointages.length > 0 && (
+                    <div className="mt-4 space-y-3">
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Pointages pris en compte</h3>
+                      {l.pointages.map((pointage) => (
+                        <div key={pointage.id} className="rounded-md border border-border bg-surface-100 p-3">
+                          <p className="text-sm font-medium">{pointage.matiere} · {pointage.classe}</p>
+                          <p className="mt-1 text-xs text-ink-muted">
+                            {formatDate(pointage.date)} · {Math.floor(pointage.minutes / 60)} h {String(pointage.minutes % 60).padStart(2, "0")} ·{" "}
+                            {pointage.origine === "PROFESSEUR"
+                              ? `confirmé par ${pointage.pointePar}`
+                              : pointage.origine === "ADMINISTRATION"
+                                ? `régularisé par ${pointage.pointePar}`
+                                : "repris d'un appel antérieur"}
+                          </p>
+                          {pointage.origine !== "APPEL_HISTORIQUE" && (
+                            <p className="mt-1 text-xs text-ink-muted">
+                              Confirmation à{" "}
+                              {new Intl.DateTimeFormat("fr-FR", {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                                timeZone: "Africa/Dakar",
+                              }).format(pointage.pointeLe)}
+                            </p>
+                          )}
+                          {pointage.motifCorrection && (
+                            <p className="mt-1 text-xs text-ink-muted">Motif : {pointage.motifCorrection}</p>
+                          )}
+                          {pointage.origine !== "APPEL_HISTORIQUE" && (
+                            <AnnulerPointageForm pointageId={pointage.id} />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </details>
+              )}
               {l.detail.length > 0 && (
                 <ul className="mt-3 space-y-1 border-t border-border pt-3 text-xs text-ink-muted">
                   {l.detail.map((d) => (
@@ -138,8 +198,7 @@ export default async function HoursPage({ searchParams }: HoursPageProps) {
       )}
 
       <p className="mt-4 text-xs text-ink-muted">
-        Un cours « sans appel » n&apos;est pas compté : faites (ou rattrapez) l&apos;appel depuis la page Présences pour
-        qu&apos;il entre dans l&apos;état. État indicatif, hors avances et retenues.
+        Seuls les cours pointés par le professeur ou régularisés par la direction sont rémunérés. Les appels antérieurs à cette mise à jour sont conservés comme historique. Les pointages ne peuvent plus être modifiés après validation d&apos;un bulletin.
       </p>
     </div>
   );

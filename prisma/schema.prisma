@@ -149,6 +149,12 @@ enum StatutPresence {
   EXCUSE
 }
 
+enum OriginePointage {
+  PROFESSEUR
+  ADMINISTRATION
+  APPEL_HISTORIQUE
+}
+
 enum CanalRelance {
   WHATSAPP
   SMS
@@ -204,6 +210,8 @@ model Institut {
   typeEtablissement      TypeEtablissement @default(INSTITUT)
   decoupageScolaire      DecoupageScolaire @default(TRIMESTRES)
   logoUrl                String?
+  logoStoragePath        String?
+  signatureStoragePath   String?
   adresse                String?
   ville                  String?
   ninea                  String?
@@ -219,46 +227,49 @@ model Institut {
   createdAt              DateTime          @default(now())
   updatedAt              DateTime          @updatedAt
 
-  abonnements        Abonnement[]
-  membres            Membre[]
-  formations         Formation[]
-  sessions           Session[]
-  apprenants         Apprenant[]
-  inscriptions       Inscription[]
-  echeances          Echeance[]
-  paiements          Paiement[]
-  repartitions       PaiementEcheance[]
-  annulations        Annulation[]
-  compteursRecu      CompteurRecu[]
-  cloturesCaisse     ClotureCaisse[]
-  fondsCaisse        FondsCaisse[]
-  seances            Seance[]
-  presences          Presence[]
-  modelesRelance     ModeleRelance[]
-  relances           Relance[]
-  journalAudit       JournalAudit[]
-  jobs               Job[]
-  anneesAcademiques  AnneeAcademique[]
-  compteursMatricule CompteurMatricule[]
-  appreciations      AppreciationMatiere[]
-  conseilsClasse     ConseilClasse[]
-  acquisitions       AcquisitionCompetence[]
-  activites          ActiviteJour[]
-  periodesScolaires  PeriodeScolaire[]
-  salles             Salle[]
-  creneaux           Creneau[]
-  enseignants        Enseignant[]
-  affectations       Affectation[]
-  invitations        Invitation[]
-  matieres           Matiere[]
-  unitesEnseignement UniteEnseignement[]
-  evaluations        Evaluation[]
-  notes              Note[]
-  documentsDelivres  DocumentDelivre[]
-  compteursDocument  CompteurDocument[]
-  vacations          Vacation[]
-  compteursVacation  CompteurVacation[]
-  depenses           Depense[]
+  abonnements         Abonnement[]
+  membres             Membre[]
+  accesApprenants     AccesApprenant[]
+  codesActivation     CodeActivationApprenant[]
+  formations          Formation[]
+  sessions            Session[]
+  apprenants          Apprenant[]
+  inscriptions        Inscription[]
+  echeances           Echeance[]
+  paiements           Paiement[]
+  repartitions        PaiementEcheance[]
+  annulations         Annulation[]
+  compteursRecu       CompteurRecu[]
+  cloturesCaisse      ClotureCaisse[]
+  fondsCaisse         FondsCaisse[]
+  seances             Seance[]
+  pointagesEnseignant PointageEnseignant[]
+  presences           Presence[]
+  modelesRelance      ModeleRelance[]
+  relances            Relance[]
+  journalAudit        JournalAudit[]
+  jobs                Job[]
+  anneesAcademiques   AnneeAcademique[]
+  compteursMatricule  CompteurMatricule[]
+  appreciations       AppreciationMatiere[]
+  conseilsClasse      ConseilClasse[]
+  acquisitions        AcquisitionCompetence[]
+  activites           ActiviteJour[]
+  periodesScolaires   PeriodeScolaire[]
+  salles              Salle[]
+  creneaux            Creneau[]
+  enseignants         Enseignant[]
+  affectations        Affectation[]
+  invitations         Invitation[]
+  matieres            Matiere[]
+  unitesEnseignement  UniteEnseignement[]
+  evaluations         Evaluation[]
+  notes               Note[]
+  documentsDelivres   DocumentDelivre[]
+  compteursDocument   CompteurDocument[]
+  vacations           Vacation[]
+  compteursVacation   CompteurVacation[]
+  depenses            Depense[]
 }
 
 model Abonnement {
@@ -283,9 +294,10 @@ model Utilisateur {
   superAdmin  Boolean  @default(false)
   createdAt   DateTime @default(now())
 
-  membres      Membre[]
-  journalAudit JournalAudit[]
-  activites    ActiviteJour[]
+  membres        Membre[]
+  accesApprenants AccesApprenant[]
+  journalAudit   JournalAudit[]
+  activites      ActiviteJour[]
 }
 
 model Membre {
@@ -299,19 +311,22 @@ model Membre {
   institut    Institut    @relation(fields: [institutId], references: [id])
   utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id])
 
-  sessionsAnimees    Session[]
-  paiementsEncaisses Paiement[]
-  annulations        Annulation[]
-  cloturesCaisse     ClotureCaisse[]
-  fondsCaisse        FondsCaisse[]     @relation("FondsCaisse")
-  relancesEnvoyees   Relance[]
-  ficheEnseignant    Enseignant?
-  appels             Seance[]
-  documentsDelivres  DocumentDelivre[]
-  vacationsValidees  Vacation[]        @relation("VacationValidee")
-  vacationsPayees    Vacation[]        @relation("VacationPayee")
-  depensesSaisies    Depense[]         @relation("DepenseSaisie")
-  depensesAnnulees   Depense[]         @relation("DepenseAnnulee")
+  sessionsAnimees     Session[]
+  paiementsEncaisses  Paiement[]
+  annulations         Annulation[]
+  cloturesCaisse      ClotureCaisse[]
+  fondsCaisse         FondsCaisse[]        @relation("FondsCaisse")
+  relancesEnvoyees    Relance[]
+  ficheEnseignant     Enseignant?
+  appels              Seance[]
+  pointagesEnseignant PointageEnseignant[] @relation("PointagePointePar")
+  pointagesAnnules    PointageEnseignant[] @relation("PointageAnnulePar")
+  documentsDelivres   DocumentDelivre[]
+  vacationsValidees   Vacation[]           @relation("VacationValidee")
+  vacationsPayees     Vacation[]           @relation("VacationPayee")
+  depensesSaisies     Depense[]            @relation("DepenseSaisie")
+  depensesAnnulees    Depense[]            @relation("DepenseAnnulee")
+  codesActivationEmis  CodeActivationApprenant[] @relation("CodeActivationEmis")
 
   @@unique([institutId, utilisateurId])
   @@index([utilisateurId])
@@ -391,12 +406,13 @@ model Session {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  institut        Institut         @relation(fields: [institutId], references: [id])
-  formation       Formation        @relation(fields: [formationId], references: [id])
-  formateur       Membre?          @relation(fields: [formateurId], references: [id])
-  anneeAcademique AnneeAcademique? @relation(fields: [anneeAcademiqueId], references: [id])
+  institut        Institut             @relation(fields: [institutId], references: [id])
+  formation       Formation            @relation(fields: [formationId], references: [id])
+  formateur       Membre?              @relation(fields: [formateurId], references: [id])
+  anneeAcademique AnneeAcademique?     @relation(fields: [anneeAcademiqueId], references: [id])
   inscriptions    Inscription[]
   seances         Seance[]
+  pointages       PointageEnseignant[]
   creneaux        Creneau[]
   affectations    Affectation[]
   evaluations     Evaluation[]
@@ -411,27 +427,29 @@ model Session {
 
 // Professeur : une fiche, avec ou sans compte Kalaas (membreId facultatif)
 model Enseignant {
-  id           String           @id @default(cuid())
-  institutId   String
-  prenom       String
-  nom          String
-  telephone    String?
-  email        String?
-  specialite   String?
-  statut       StatutEnseignant @default(VACATAIRE)
-  tarifHoraire Int?
-  membreId     String?          @unique
-  actif        Boolean          @default(true)
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
+  id               String           @id @default(cuid())
+  institutId       String
+  prenom           String
+  nom              String
+  telephone        String?
+  email            String?
+  specialite       String?
+  photoStoragePath String?
+  statut           StatutEnseignant @default(VACATAIRE)
+  tarifHoraire     Int?
+  membreId         String?          @unique
+  actif            Boolean          @default(true)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
 
-  institut            Institut      @relation(fields: [institutId], references: [id])
-  membre              Membre?       @relation(fields: [membreId], references: [id])
+  institut            Institut             @relation(fields: [institutId], references: [id])
+  membre              Membre?              @relation(fields: [membreId], references: [id])
   creneaux            Creneau[]
   affectations        Affectation[]
   invitations         Invitation[]
   seances             Seance[]
-  matieresHabituelles Matiere[]     @relation("ProfesseurHabituel")
+  pointages           PointageEnseignant[]
+  matieresHabituelles Matiere[]            @relation("ProfesseurHabituel")
   vacations           Vacation[]
 
   @@index([institutId, nom])
@@ -458,13 +476,13 @@ model Matiere {
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
-  institut           Institut              @relation(fields: [institutId], references: [id])
-  formation          Formation             @relation(fields: [formationId], references: [id])
-  enseignantHabituel Enseignant?           @relation("ProfesseurHabituel", fields: [enseignantHabituelId], references: [id], onDelete: SetNull)
+  institut           Institut                @relation(fields: [institutId], references: [id])
+  formation          Formation               @relation(fields: [formationId], references: [id])
+  enseignantHabituel Enseignant?             @relation("ProfesseurHabituel", fields: [enseignantHabituelId], references: [id], onDelete: SetNull)
   creneaux           Creneau[]
   affectations       Affectation[]
   seances            Seance[]
-  unite              UniteEnseignement?    @relation(fields: [ueId], references: [id], onDelete: SetNull)
+  unite              UniteEnseignement?      @relation(fields: [ueId], references: [id], onDelete: SetNull)
   evaluations        Evaluation[]
   appreciations      AppreciationMatiere[]
   acquisitions       AcquisitionCompetence[]
@@ -504,12 +522,13 @@ model Creneau {
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
-  institut   Institut    @relation(fields: [institutId], references: [id])
-  session    Session     @relation(fields: [sessionId], references: [id])
-  matiereRef Matiere?    @relation(fields: [matiereId], references: [id])
-  enseignant Enseignant? @relation(fields: [enseignantId], references: [id])
-  salle      Salle?      @relation(fields: [salleId], references: [id])
+  institut   Institut             @relation(fields: [institutId], references: [id])
+  session    Session              @relation(fields: [sessionId], references: [id])
+  matiereRef Matiere?             @relation(fields: [matiereId], references: [id])
+  enseignant Enseignant?          @relation(fields: [enseignantId], references: [id])
+  salle      Salle?               @relation(fields: [salleId], references: [id])
   seances    Seance[]
+  pointages  PointageEnseignant[]
 
   @@index([institutId, jour])
   @@index([sessionId])
@@ -520,31 +539,68 @@ model Creneau {
 // ─── Apprenants, inscriptions, échéancier ──────────
 
 model Apprenant {
-  id              String    @id @default(cuid())
-  institutId      String
-  matricule       String?
-  prenom          String
-  nom             String
-  telephone       String
-  email           String?
-  dateNaissance   DateTime? @db.Date
-  lieuNaissance   String?
-  sexe            Sexe?
-  diplomeAcces    String?
-  pieceIdentite   String?
-  tuteurNom       String?
-  tuteurTelephone String?
-  photoUrl        String?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  id               String    @id @default(cuid())
+  institutId       String
+  matricule        String?
+  prenom           String
+  nom              String
+  telephone        String
+  email            String?
+  dateNaissance    DateTime? @db.Date
+  lieuNaissance    String?
+  sexe             Sexe?
+  diplomeAcces     String?
+  pieceIdentite    String?
+  tuteurNom        String?
+  tuteurTelephone  String?
+  photoStoragePath String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   institut     Institut      @relation(fields: [institutId], references: [id])
   inscriptions Inscription[]
   paiements    Paiement[]
+  accesPortail   AccesApprenant?
+  codesActivation CodeActivationApprenant[]
 
   @@unique([institutId, matricule])
   @@index([institutId, nom])
   @@index([institutId, telephone])
+}
+
+model AccesApprenant {
+  id            String   @id @default(cuid())
+  institutId    String
+  apprenantId   String   @unique
+  utilisateurId String
+  actif         Boolean  @default(true)
+  activeLe      DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  institut    Institut    @relation(fields: [institutId], references: [id])
+  apprenant   Apprenant   @relation(fields: [apprenantId], references: [id], onDelete: Cascade)
+  utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id])
+
+  @@unique([institutId, utilisateurId])
+  @@index([institutId])
+}
+
+model CodeActivationApprenant {
+  id          String    @id @default(cuid())
+  institutId  String
+  apprenantId String
+  codeHash    String    @unique
+  expireLe    DateTime
+  utiliseLe   DateTime?
+  revoqueLe   DateTime?
+  emisParId   String
+  createdAt   DateTime  @default(now())
+
+  institut  Institut  @relation(fields: [institutId], references: [id])
+  apprenant Apprenant @relation(fields: [apprenantId], references: [id], onDelete: Cascade)
+  emisPar   Membre    @relation("CodeActivationEmis", fields: [emisParId], references: [id])
+
+  @@index([institutId, apprenantId, expireLe])
 }
 
 model Inscription {
@@ -565,11 +621,11 @@ model Inscription {
   createdAt               DateTime          @default(now())
   updatedAt               DateTime          @updatedAt
 
-  institut      Institut              @relation(fields: [institutId], references: [id])
-  apprenant     Apprenant             @relation(fields: [apprenantId], references: [id])
-  session       Session               @relation(fields: [sessionId], references: [id])
-  precedente    Inscription?          @relation("Parcours", fields: [inscriptionPrecedenteId], references: [id])
-  suivantes     Inscription[]         @relation("Parcours")
+  institut      Institut                @relation(fields: [institutId], references: [id])
+  apprenant     Apprenant               @relation(fields: [apprenantId], references: [id])
+  session       Session                 @relation(fields: [sessionId], references: [id])
+  precedente    Inscription?            @relation("Parcours", fields: [inscriptionPrecedenteId], references: [id])
+  suivantes     Inscription[]           @relation("Parcours")
   echeances     Echeance[]
   presences     Presence[]
   notes         Note[]
@@ -752,6 +808,39 @@ model Presence {
   @@unique([seanceId, inscriptionId])
   @@index([inscriptionId])
   @@index([institutId])
+}
+
+// Confirmation de cours assuré, distincte de l'appel des apprenants.
+// La durée payée est figée au pointage à partir du créneau prévu.
+model PointageEnseignant {
+  id              String          @id @default(cuid())
+  institutId      String
+  sessionId       String
+  creneauId       String?
+  enseignantId    String
+  date            DateTime        @db.Date
+  matiere         String
+  minutes         Int
+  origine         OriginePointage @default(PROFESSEUR)
+  pointeLe        DateTime        @default(now())
+  pointeParId     String
+  motifCorrection String?
+  annuleLe        DateTime?
+  annuleParId     String?
+  motifAnnulation String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  institut   Institut   @relation(fields: [institutId], references: [id])
+  session    Session    @relation(fields: [sessionId], references: [id])
+  creneau    Creneau?   @relation(fields: [creneauId], references: [id], onDelete: SetNull)
+  enseignant Enseignant @relation(fields: [enseignantId], references: [id])
+  pointePar  Membre     @relation("PointagePointePar", fields: [pointeParId], references: [id])
+  annulePar  Membre?    @relation("PointageAnnulePar", fields: [annuleParId], references: [id])
+
+  @@unique([creneauId, date])
+  @@index([institutId, date])
+  @@index([enseignantId, date])
 }
 
 // ─── Relances ──────────────────────────────────────

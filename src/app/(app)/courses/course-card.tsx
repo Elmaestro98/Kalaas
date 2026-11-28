@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Download } from "lucide-react";
 import { formatNombre } from "@/lib/format";
 import { repartirMontant } from "@/lib/echeancier";
 import { CYCLES, aDesNiveaux, codeNiveau, estScolaire, type Cycle } from "@/lib/lmd";
@@ -84,6 +85,13 @@ export default function CourseCard({
             {nbSessions > 1 ? "s" : ""} · ouvrir →
           </Link>
         </div>
+        <Link
+          href={`/courses/${encodeURIComponent(id)}/students/export`}
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border px-3 text-sm font-medium text-ink hover:bg-surface-100"
+        >
+          <Download size={16} aria-hidden="true" />
+          Exporter les inscrits
+        </Link>
       </div>
     </article>
   );

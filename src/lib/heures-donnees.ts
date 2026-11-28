@@ -6,16 +6,37 @@ import { jourDeDate } from "@/lib/presences";
 
 const JOUR_MS = 86_400_000;
 
+export type CoursSansPointage = {
+  creneauId: string;
+  date: Date;
+  matiere: string;
+  classe: string;
+  heureDebut: number;
+  heureFin: number;
+};
+
 export type LigneHeures = {
   enseignantId: string;
   nom: string;
   statut: "PERMANENT" | "VACATAIRE";
   tarifHoraire: number | null;
-  minutes: number; // durée exacte, pour la paie
-  heures: number; // heures réalisées (appels faits) dans le mois
-  montant: number | null; // heures × tarif horaire
+  minutes: number;
+  heures: number;
+  montant: number | null;
   coursFaits: number;
-  coursSansAppel: number; // cours prévus à l'emploi du temps, passés, sans appel
+  coursSansPointage: number;
+  coursManquants: CoursSansPointage[];
+  pointages: {
+    id: string;
+    date: Date;
+    matiere: string;
+    classe: string;
+    minutes: number;
+    origine: "PROFESSEUR" | "ADMINISTRATION" | "APPEL_HISTORIQUE";
+    pointeLe: Date;
+    pointePar: string;
+    motifCorrection: string | null;
+  }[];
   detail: { classe: string; matiere: string; minutes: number; heures: number }[];
 };
 
@@ -30,22 +51,30 @@ export function lireMois(saisie: string | undefined): { debut: Date; fin: Date; 
   return { debut, fin, cle: `${annee}-${String(mois + 1).padStart(2, "0")}` };
 }
 
-// Heures réalisées par professeur sur un mois : seules comptent les séances dont l'appel a été fait
+function finPrevue(date: Date, heureFin: number): Date {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), 0, heureFin));
+}
+
+// Les heures payables proviennent exclusivement des pointages actifs.
 export async function etatDesHeures(db: DbInstitut, debut: Date, fin: Date): Promise<LigneHeures[]> {
   const aujourdhui = dateDuJour();
-  const limite = new Date(Math.min(fin.getTime(), aujourdhui.getTime() + JOUR_MS)); // pas de cours futurs
+  const limite = new Date(Math.min(fin.getTime(), aujourdhui.getTime() + JOUR_MS));
 
-  const [enseignants, seances, creneaux] = await Promise.all([
+  const [enseignants, pointages, creneaux] = await Promise.all([
     db.enseignant.findMany({ orderBy: [{ nom: "asc" }, { prenom: "asc" }] }),
-    db.seance.findMany({
-      where: { date: { gte: debut, lt: fin }, enseignantId: { not: null } },
+    db.pointageEnseignant.findMany({
+      where: { date: { gte: debut, lt: fin }, annuleLe: null },
       select: {
+        id: true,
         enseignantId: true,
         creneauId: true,
         date: true,
-        heureDebut: true,
-        heureFin: true,
+        minutes: true,
         matiere: true,
+        origine: true,
+        pointeLe: true,
+        motifCorrection: true,
+        pointePar: { select: { utilisateur: { select: { nom: true } } } },
         session: { select: { nom: true, formation: { select: { intitule: true } } } },
       },
     }),
@@ -58,64 +87,94 @@ export async function etatDesHeures(db: DbInstitut, debut: Date, fin: Date): Pro
         id: true,
         enseignantId: true,
         jour: true,
-        session: { select: { dateDebut: true, dateFin: true } },
+        heureDebut: true,
+        heureFin: true,
+        matiere: true,
+        session: {
+          select: {
+            nom: true,
+            dateDebut: true,
+            dateFin: true,
+            formation: { select: { intitule: true } },
+          },
+        },
       },
     }),
   ]);
 
-  const seancesFaites = new Set(seances.map((s) => `${s.creneauId}|${s.date.toISOString().slice(0, 10)}`));
+  const pointagesFaits = new Set(
+    pointages.filter((p) => p.creneauId).map((p) => `${p.creneauId}|${p.date.toISOString().slice(0, 10)}`),
+  );
+  const sansPointage = new Map<string, CoursSansPointage[]>();
+  for (const creneau of creneaux) {
+    if (!creneau.enseignantId) continue;
+    const depart = Math.max(debut.getTime(), creneau.session.dateDebut.getTime());
+    const arrivee = Math.min(limite.getTime(), creneau.session.dateFin.getTime() + JOUR_MS);
+    for (let instant = depart; instant < arrivee; instant += JOUR_MS) {
+      const date = new Date(instant);
+      if (jourDeDate(date) !== creneau.jour || new Date() < finPrevue(date, creneau.heureFin)) continue;
+      if (pointagesFaits.has(`${creneau.id}|${date.toISOString().slice(0, 10)}`)) continue;
 
-  // Cours prévus (passés) sans appel, par professeur
-  const sansAppel = new Map<string, number>();
-  for (const c of creneaux) {
-    const depart = Math.max(debut.getTime(), c.session.dateDebut.getTime());
-    const arrivee = Math.min(limite.getTime(), c.session.dateFin.getTime() + JOUR_MS);
-    for (let t = depart; t < arrivee; t += JOUR_MS) {
-      const jour = new Date(t);
-      if (jourDeDate(jour) !== c.jour) continue;
-      if (!seancesFaites.has(`${c.id}|${jour.toISOString().slice(0, 10)}`)) {
-        sansAppel.set(c.enseignantId!, (sansAppel.get(c.enseignantId!) ?? 0) + 1);
-      }
+      const manquants = sansPointage.get(creneau.enseignantId) ?? [];
+      manquants.push({
+        creneauId: creneau.id,
+        date,
+        matiere: creneau.matiere,
+        classe: `${creneau.session.formation.intitule} · ${creneau.session.nom}`,
+        heureDebut: creneau.heureDebut,
+        heureFin: creneau.heureFin,
+      });
+      sansPointage.set(creneau.enseignantId, manquants);
     }
   }
 
   const lignes: LigneHeures[] = [];
-  for (const e of enseignants) {
-    const siennes = seances.filter((s) => s.enseignantId === e.id);
-    const manquants = sansAppel.get(e.id) ?? 0;
-    if (!e.actif && siennes.length === 0) continue;
+  for (const enseignant of enseignants) {
+    const siennes = pointages.filter((pointage) => pointage.enseignantId === enseignant.id);
+    const coursManquants = sansPointage.get(enseignant.id) ?? [];
+    if (!enseignant.actif && siennes.length === 0 && coursManquants.length === 0) continue;
 
-    const minutes = siennes.reduce((t, s) => t + ((s.heureFin ?? 0) - (s.heureDebut ?? 0)), 0);
+    const minutes = siennes.reduce((total, pointage) => total + pointage.minutes, 0);
     const heures = Math.round((minutes / 60) * 10) / 10;
-
     const parCours = new Map<string, { classe: string; matiere: string; minutes: number }>();
-    for (const s of siennes) {
-      const classe = `${s.session.formation.intitule} · ${s.session.nom}`;
-      const cle = `${classe}|${s.matiere ?? ""}`;
-      const courant = parCours.get(cle) ?? { classe, matiere: s.matiere ?? "—", minutes: 0 };
-      courant.minutes += (s.heureFin ?? 0) - (s.heureDebut ?? 0);
+    for (const pointage of siennes) {
+      const classe = `${pointage.session.formation.intitule} · ${pointage.session.nom}`;
+      const cle = `${classe}|${pointage.matiere}`;
+      const courant = parCours.get(cle) ?? { classe, matiere: pointage.matiere, minutes: 0 };
+      courant.minutes += pointage.minutes;
       parCours.set(cle, courant);
     }
 
     lignes.push({
-      enseignantId: e.id,
-      nom: nomEnseignant(e),
-      statut: e.statut,
-      tarifHoraire: e.tarifHoraire,
+      enseignantId: enseignant.id,
+      nom: nomEnseignant(enseignant),
+      statut: enseignant.statut,
+      tarifHoraire: enseignant.tarifHoraire,
       minutes,
       heures,
-      montant: e.tarifHoraire ? Math.round(heures * e.tarifHoraire) : null,
+      montant: enseignant.tarifHoraire ? Math.round((minutes * enseignant.tarifHoraire) / 60) : null,
       coursFaits: siennes.length,
-      coursSansAppel: manquants,
-      detail: [...parCours.values()].map((d) => ({
-        classe: d.classe,
-        matiere: d.matiere,
-        minutes: d.minutes,
-        heures: Math.round((d.minutes / 60) * 10) / 10,
+      coursSansPointage: coursManquants.length,
+      coursManquants: coursManquants.sort((a, b) => a.date.getTime() - b.date.getTime() || a.heureDebut - b.heureDebut),
+      pointages: siennes.map((pointage) => ({
+        id: pointage.id,
+        date: pointage.date,
+        matiere: pointage.matiere,
+        classe: `${pointage.session.formation.intitule} · ${pointage.session.nom}`,
+        minutes: pointage.minutes,
+        origine: pointage.origine,
+        pointeLe: pointage.pointeLe,
+        pointePar: pointage.pointePar.utilisateur.nom,
+        motifCorrection: pointage.motifCorrection,
+      })),
+      detail: [...parCours.values()].map((detail) => ({
+        ...detail,
+        heures: Math.round((detail.minutes / 60) * 10) / 10,
       })),
     });
   }
 
-  // Vacataires d'abord (ce sont eux qu'on paie à l'heure), puis par nom
-  return lignes.sort((a, b) => (a.statut === b.statut ? a.nom.localeCompare(b.nom, "fr") : a.statut === "VACATAIRE" ? -1 : 1));
+  return lignes.sort((a, b) =>
+    a.statut === b.statut ? a.nom.localeCompare(b.nom, "fr") : a.statut === "VACATAIRE" ? -1 : 1,
+  );
 }

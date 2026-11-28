@@ -7,6 +7,12 @@ import { flash } from "@/lib/flash";
 import { redirect } from "next/navigation";
 import { exigerRole } from "@/lib/tenant";
 import { normaliserTelephone } from "@/lib/telephone";
+import {
+  ErreurPhotoApprenant,
+  supprimerPhotoApprenant,
+  televerserPhotoEnseignant,
+  validerPhotoApprenant,
+} from "@/lib/photo-apprenants";
 
 const schemaEnseignant = z
   .object({
@@ -40,7 +46,8 @@ export type ChampEnseignant =
   | "specialite"
   | "statut"
   | "tarifHoraire"
-  | "membreId";
+  | "membreId"
+  | "photo";
 
 export type EtatEnseignant = {
   erreurs: Partial<Record<ChampEnseignant, string>>;
@@ -54,6 +61,25 @@ export async function enregistrerEnseignant(
   formData: FormData,
 ): Promise<EtatEnseignant> {
   const { institut, db } = await exigerRole("DIRECTEUR");
+
+  const photoValue = formData.get("photo");
+  const photo = photoValue instanceof File && photoValue.size > 0 ? photoValue : null;
+  if (photoValue !== null && !(photoValue instanceof File)) {
+    return { erreurs: { photo: "Fichier de photo invalide." }, erreurGenerale: null, succes: false };
+  }
+  if (photo) {
+    try {
+      await validerPhotoApprenant(photo);
+    } catch (error) {
+      return {
+        erreurs: {
+          photo: error instanceof ErreurPhotoApprenant ? error.message : "Impossible de vérifier cette photo.",
+        },
+        erreurGenerale: null,
+        succes: false,
+      };
+    }
+  }
 
   const resultat = schemaEnseignant.safeParse(Object.fromEntries(formData));
   if (!resultat.success) {
@@ -85,18 +111,39 @@ export async function enregistrerEnseignant(
   };
 
   let id = d.id;
+  let photoStoragePath: string | null = null;
+  let ancienCheminPhoto: string | null = null;
   try {
     if (id) {
       const existant = await db.enseignant.findFirst({ where: { id } });
       if (!existant) {
         return { erreurs: {}, erreurGenerale: "Professeur introuvable.", succes: false };
       }
-      await db.enseignant.update({ where: { id: existant.id }, data: donnees });
+      ancienCheminPhoto = existant.photoStoragePath;
+      if (photo) {
+        photoStoragePath = await televerserPhotoEnseignant(institut.id, photo);
+      }
+      await db.enseignant.update({
+        where: { id: existant.id },
+        data: { ...donnees, ...(photoStoragePath ? { photoStoragePath } : {}) },
+      });
     } else {
-      const cree = await db.enseignant.create({ data: { institutId: institut.id, ...donnees } });
+      if (photo) {
+        photoStoragePath = await televerserPhotoEnseignant(institut.id, photo);
+      }
+      const cree = await db.enseignant.create({
+        data: { institutId: institut.id, ...donnees, photoStoragePath },
+      });
       id = cree.id;
     }
   } catch (e) {
+    if (photoStoragePath) {
+      try {
+        await supprimerPhotoApprenant(photoStoragePath);
+      } catch (erreurNettoyage) {
+        console.error("Nettoyage de la photo après échec d'enregistrement du professeur impossible", erreurNettoyage);
+      }
+    }
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
       return {
         erreurs: { membreId: "Ce compte est déjà relié à une autre fiche professeur." },
@@ -104,7 +151,19 @@ export async function enregistrerEnseignant(
         succes: false,
       };
     }
+    console.error("Enregistrement du professeur impossible", e);
+    if (e instanceof ErreurPhotoApprenant) {
+      return { erreurs: { photo: e.message }, erreurGenerale: null, succes: false };
+    }
     return { erreurs: {}, erreurGenerale: "L'enregistrement a échoué. Réessayez.", succes: false };
+  }
+
+  if (ancienCheminPhoto && photoStoragePath) {
+    try {
+      await supprimerPhotoApprenant(ancienCheminPhoto);
+    } catch (error) {
+      console.error("Suppression de l'ancienne photo professeur impossible", error);
+    }
   }
 
   revalidatePath("/teachers");

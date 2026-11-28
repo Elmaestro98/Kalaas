@@ -4,6 +4,25 @@ import type { NextRequest } from "next/server";
 import { exigerRole } from "@/lib/tenant";
 import type { ContenuDocument } from "@/lib/documents";
 import AttestationPdf from "@/lib/pdf/attestation-pdf";
+import { lireAssetEtablissement } from "@/lib/assets-etablissement";
+
+async function imageEnDataUrl(
+  institutId: string,
+  type: "logo" | "signature",
+  chemin: string | null,
+): Promise<string | null> {
+  if (!chemin) return null;
+  const reponse = await lireAssetEtablissement(institutId, type, chemin);
+  if (!reponse.ok) {
+    throw new Error(`Impossible de charger le fichier ${type} de l'établissement (HTTP ${reponse.status}).`);
+  }
+  const contentType = reponse.headers.get("Content-Type")?.split(";")[0];
+  if (!contentType || !["image/jpeg", "image/png"].includes(contentType)) {
+    throw new Error(`Le fichier ${type} de l'établissement n'est pas une image autorisée.`);
+  }
+  const contenu = Buffer.from(await reponse.arrayBuffer()).toString("base64");
+  return `data:${contentType};base64,${contenu}`;
+}
 
 // Retélécharge un document déjà délivré (même numéro, même contenu figé)
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -16,6 +35,11 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     return new Response("Document introuvable", { status: 404 });
   }
 
+  const [logo, signature] = await Promise.all([
+    imageEnDataUrl(institut.id, "logo", institut.logoStoragePath),
+    imageEnDataUrl(institut.id, "signature", institut.signatureStoragePath),
+  ]);
+
   const pdf = await renderToBuffer(
     createElement(AttestationPdf, {
       etablissement: {
@@ -27,6 +51,8 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
           .filter(Boolean)
           .join(" - "),
         ville: institut.ville,
+        logo,
+        signature,
       },
       type: document.type,
       numero: document.numero,

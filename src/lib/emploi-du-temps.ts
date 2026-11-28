@@ -40,6 +40,8 @@ export type CreneauAffiche = {
   heureFin: number;
   matiere: string;
   matiereId: string | null;
+  enseignantId: string | null;
+  salleId: string | null;
   // Lignes d'information selon la vue (classe, enseignant, salle)
   details: string[];
 };

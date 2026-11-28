@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
+import { ImagePlus } from "lucide-react";
 import { creerInscription, type EtatInscription } from "../actions";
 import Field, { classeChamp, idDescription } from "@/components/ui/field";
 import MoneyInput from "@/components/ui/money-input";
@@ -212,6 +213,31 @@ export default function EnrollmentForm({
                 {champTexte("prenom", "Prénom", prenom, setPrenom, { requis: true, max: 60 })}
                 {champTexte("nom", "Nom", nom, setNom, { requis: true, max: 60 })}
               </div>
+
+              <Field
+                id="photo"
+                label="Photo"
+                hint="Facultatif · JPEG, PNG ou WebP · 5 Mo maximum"
+                error={erreurs.photo}
+              >
+                <input
+                  id="photo"
+                  name="photo"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  aria-invalid={!!erreurs.photo || undefined}
+                  aria-describedby={idDescription(
+                    "photo",
+                    erreurs.photo,
+                    "Facultatif · JPEG, PNG ou WebP · 5 Mo maximum",
+                  )}
+                  className={`${classeChamp(erreurs.photo)} file:mr-3 file:rounded-sm file:border-0 file:bg-navy-900 file:px-3 file:py-1.5 file:font-medium file:text-white`}
+                />
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-ink-muted">
+                  <ImagePlus size={14} aria-hidden="true" />
+                  La photo sera conservée dans le dossier de l&apos;apprenant.
+                </p>
+              </Field>
 
               {!ecole && (
               <div className="grid gap-5 sm:grid-cols-2">

@@ -6,6 +6,8 @@ import { LABEL_MODE, TON_MODE } from "@/lib/paiements";
 import Badge from "@/components/ui/badge";
 import TrainerDashboard from "./trainer-dashboard";
 import DirectorSummary from "./director-summary";
+import DashboardCharts from "./dashboard-charts";
+import { evolution, rapportDuMois } from "@/lib/rapports-donnees";
 
 const formateurHeure = new Intl.DateTimeFormat("fr-FR", {
   hour: "2-digit",
@@ -26,9 +28,11 @@ export default async function DashboardPage() {
   const aujourdhui = dateDuJour();
   const demain = new Date(aujourdhui.getTime() + 24 * 60 * 60 * 1000);
   const debutMois = new Date(Date.UTC(aujourdhui.getUTCFullYear(), aujourdhui.getUTCMonth(), 1));
+  const finMois = new Date(Date.UTC(debutMois.getUTCFullYear(), debutMois.getUTCMonth() + 1, 1));
+  const cleMois = `${debutMois.getUTCFullYear()}-${String(debutMois.getUTCMonth() + 1).padStart(2, "0")}`;
   const nonAnnule = { annulation: { is: null } };
 
-  const [jour, mois, dues, enRetard, nbApprenants, derniers] = await Promise.all([
+  const [jour, mois, dues, enRetard, nbApprenants, derniers, rapport, historique] = await Promise.all([
     db.paiement.aggregate({
       where: { ...nonAnnule, date: { gte: aujourdhui, lt: demain } },
       _sum: { montant: true },
@@ -57,6 +61,8 @@ export default async function DashboardPage() {
       take: 5,
       include: { apprenant: { select: { prenom: true, nom: true } } },
     }),
+    rapportDuMois(db, debutMois, finMois, cleMois),
+    evolution(db, finMois, 12),
   ]);
 
   const resteARecouvrer = (dues._sum.montantDu ?? 0) - (dues._sum.montantPaye ?? 0);
@@ -110,7 +116,20 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      {membre.role === "DIRECTEUR" && <DirectorSummary db={db} aujourdhui={aujourdhui} debutMois={debutMois} />}
+      <DashboardCharts
+        historique={historique}
+        parMode={rapport.parMode}
+        parFormation={rapport.parFormation}
+        resteARecouvrer={resteARecouvrer}
+      />
+
+      {membre.role === "DIRECTEUR" && (
+        <DirectorSummary
+          db={db}
+          aujourdhui={aujourdhui}
+          rapport={rapport}
+        />
+      )}
 
       <section className="mt-6 rounded-lg border border-border bg-surface-200 p-5 lg:p-6">
         <div className="flex items-baseline justify-between">

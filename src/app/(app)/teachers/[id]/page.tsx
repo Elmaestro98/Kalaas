@@ -13,9 +13,10 @@ import {
   nbSemaines,
 } from "@/lib/emploi-du-temps";
 import { chargerEmploiDuTemps } from "@/lib/emploi-du-temps-donnees";
-import { STATUT_ENSEIGNANT, initialesEnseignant, nomEnseignant } from "@/lib/enseignants";
+import { STATUT_ENSEIGNANT, nomEnseignant } from "@/lib/enseignants";
 import { lienWhatsApp } from "@/lib/telephone";
 import Badge from "@/components/ui/badge";
+import TeacherAvatar from "@/components/teacher-avatar";
 import { basculerActifEnseignant } from "../actions";
 import TeacherForm from "../teacher-form";
 
@@ -36,7 +37,7 @@ export default async function TeacherPage({ params }: TeacherPageProps) {
     notFound();
   }
 
-  const [affectations, creneaux, membres, programmation, seances] = await Promise.all([
+  const [affectations, creneaux, membres, programmation, pointages] = await Promise.all([
     db.affectation.findMany({
       where: { enseignantId: enseignant.id, session: { dateFin: { gte: dateDuJour() } } },
       orderBy: { matiere: "asc" },
@@ -66,18 +67,20 @@ export default async function TeacherPage({ params }: TeacherPageProps) {
         })
       : Promise.resolve([]),
     chargerEmploiDuTemps(db, "enseignant", enseignant.id),
-    // Cours réellement faits (appel enregistré) par ce professeur
-    db.seance.findMany({
-      where: { enseignantId: enseignant.id },
-      select: { sessionId: true, matiereId: true, date: true, heureDebut: true, heureFin: true },
+    // Cours confirmés ou régularisés, base des heures rémunérables
+    db.pointageEnseignant.findMany({
+      where: { enseignantId: enseignant.id, annuleLe: null },
+      select: { sessionId: true, matiere: true, date: true, minutes: true },
     }),
   ]);
 
-  const duree = (s: { heureDebut: number | null; heureFin: number | null }) => (s.heureFin ?? 0) - (s.heureDebut ?? 0);
   const aujourdhui = dateDuJour();
   const debutMois = new Date(Date.UTC(aujourdhui.getUTCFullYear(), aujourdhui.getUTCMonth(), 1));
+  const minutesRealiseesMois = pointages
+    .filter((pointage) => pointage.date >= debutMois)
+    .reduce((total, pointage) => total + pointage.minutes, 0);
   const heuresRealiseesMois =
-    Math.round((seances.filter((s) => s.date >= debutMois).reduce((t, s) => t + duree(s), 0) / 60) * 10) / 10;
+    Math.round((minutesRealiseesMois / 60) * 10) / 10;
 
   // Heures programmées sur toute la session, pour chaque matière affectée
   const suivi = affectations.map((a) => {
@@ -87,9 +90,9 @@ export default async function TeacherPage({ params }: TeacherPageProps) {
     const programmees = Math.round((minutesHebdo(cours) / 60) * nbSemaines(a.session.dateDebut, a.session.dateFin));
     const realisees =
       Math.round(
-        (seances
-          .filter((s) => s.sessionId === a.session.id && a.matiereId && s.matiereId === a.matiereId)
-          .reduce((t, s) => t + duree(s), 0) /
+        (pointages
+          .filter((p) => p.sessionId === a.session.id && p.matiere.toLowerCase() === a.matiere.toLowerCase())
+          .reduce((t, p) => t + p.minutes, 0) /
           60) *
           10,
       ) / 10;
@@ -129,9 +132,14 @@ export default async function TeacherPage({ params }: TeacherPageProps) {
       </Link>
 
       <section className="mt-4 flex flex-col gap-4 rounded-lg border border-border bg-surface-200 p-5 lg:flex-row lg:items-center lg:p-6">
-        <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-navy-900 text-lg font-semibold text-gold-500">
-          {initialesEnseignant(enseignant)}
-        </span>
+        <TeacherAvatar
+          id={enseignant.id}
+          prenom={enseignant.prenom}
+          nom={enseignant.nom}
+          hasPhoto={Boolean(enseignant.photoStoragePath)}
+          className="size-14"
+          initialsClassName="text-lg"
+        />
         <div className="flex-1">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-semibold">{nomEnseignant(enseignant)}</h1>
@@ -204,8 +212,8 @@ export default async function TeacherPage({ params }: TeacherPageProps) {
           <p className="mt-1 text-2xl font-bold tabular-nums text-success">{heuresRealiseesMois} h</p>
           <p className="mt-1 text-xs text-ink-muted">
             {enseignant.tarifHoraire
-              ? `${formatFcfa(Math.round(heuresRealiseesMois * enseignant.tarifHoraire))} à payer`
-              : "cours dont l'appel a été fait"}
+              ? `${formatFcfa(Math.round((minutesRealiseesMois * enseignant.tarifHoraire) / 60))} à payer`
+              : "cours pointés ou régularisés"}
           </p>
         </div>
         <div className="rounded-lg border border-border bg-surface-200 p-5">
@@ -300,6 +308,7 @@ export default async function TeacherPage({ params }: TeacherPageProps) {
                 statut: enseignant.statut,
                 tarifHoraire: enseignant.tarifHoraire ?? 0,
                 membreId: enseignant.membreId ?? "",
+                photoPresente: Boolean(enseignant.photoStoragePath),
               }}
             />
             <form action={basculerActifEnseignant} className="mt-4 border-t border-border pt-4">

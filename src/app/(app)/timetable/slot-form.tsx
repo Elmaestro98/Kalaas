@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
 import { Plus } from "lucide-react";
-import { ajouterCreneau, type EtatCreneau } from "./actions";
+import { ajouterCreneau, modifierCreneau, type EtatCreneau } from "./actions";
 import { creerMatiereRapide } from "../courses/subject-actions";
 import Field, { classeChamp, idDescription } from "@/components/ui/field";
 import { JOURS, heureVersMinutes, type Jour } from "@/lib/emploi-du-temps";
@@ -17,6 +17,17 @@ type SlotFormProps = {
   salles: Option[];
   matieres: MatiereProgramme[];
   affectations: { matiereId: string | null; enseignantId: string }[];
+  initialCreneau?: {
+    id: string;
+    jour: Jour;
+    heureDebut: number;
+    heureFin: number;
+    matiereId: string | null;
+    matiere: string;
+    enseignantId: string | null;
+    salleId: string | null;
+  };
+  onSaved?: () => void;
 };
 
 const etatInitial: EtatCreneau = { erreurs: {}, erreurGenerale: null, succes: 0 };
@@ -27,6 +38,10 @@ function decaler(heure: string, minutes: number): string {
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
+function heureInitiale(minutes: number): string {
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
 export default function SlotForm({
   sessionId,
   formationId,
@@ -34,15 +49,20 @@ export default function SlotForm({
   salles,
   matieres,
   affectations,
+  initialCreneau,
+  onSaved,
 }: SlotFormProps) {
-  const [etat, envoyer, enCours] = useActionState(ajouterCreneau, etatInitial);
+  const [etat, envoyer, enCours] = useActionState(initialCreneau ? modifierCreneau : ajouterCreneau, etatInitial);
+  const prefixe = initialCreneau ? "modifier" : "ajouter";
 
-  const [jour, setJour] = useState<Jour>("LUNDI");
-  const [debut, setDebut] = useState("08:00");
-  const [fin, setFin] = useState("10:00");
-  const [matiereId, setMatiereId] = useState("");
-  const [enseignantId, setEnseignantId] = useState("");
-  const [salleId, setSalleId] = useState("");
+  const [jour, setJour] = useState<Jour>(initialCreneau?.jour ?? "LUNDI");
+  const [debut, setDebut] = useState(initialCreneau ? heureInitiale(initialCreneau.heureDebut) : "08:00");
+  const [fin, setFin] = useState(initialCreneau ? heureInitiale(initialCreneau.heureFin) : "10:00");
+  const [matiereId, setMatiereId] = useState(
+    initialCreneau?.matiereId ?? matieres.find((matiere) => matiere.intitule === initialCreneau?.matiere)?.id ?? "",
+  );
+  const [enseignantId, setEnseignantId] = useState(initialCreneau?.enseignantId ?? "");
+  const [salleId, setSalleId] = useState(initialCreneau?.salleId ?? "");
 
   // Ajout rapide d'une matière au programme, sans quitter l'emploi du temps
   const [programme, setProgramme] = useState(matieres);
@@ -70,7 +90,7 @@ export default function SlotForm({
 
   // Après un ajout réussi : même jour, le cours suivant commence à la fin du précédent
   const [succesTraite, setSuccesTraite] = useState(0);
-  if (etat.succes !== succesTraite) {
+  if (!initialCreneau && etat.succes !== succesTraite) {
     setSuccesTraite(etat.succes);
     const duree = (heureVersMinutes(fin) ?? 600) - (heureVersMinutes(debut) ?? 480);
     setDebut(fin);
@@ -78,6 +98,12 @@ export default function SlotForm({
     setMatiereId("");
     setEnseignantId("");
   }
+
+  useEffect(() => {
+    if (initialCreneau && etat.succes > 0) {
+      onSaved?.();
+    }
+  }, [etat.succes, initialCreneau, onSaved]);
 
   const erreurs = etat.erreurs;
 
@@ -104,11 +130,12 @@ export default function SlotForm({
   return (
     <form action={envoyer} className="space-y-4">
       <input type="hidden" name="sessionId" value={sessionId} />
+      {initialCreneau && <input type="hidden" name="id" value={initialCreneau.id} />}
 
       <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-[minmax(0,10rem)_minmax(0,8rem)_minmax(0,8rem)_minmax(0,1fr)]">
-        <Field id="jour" label="Jour" required error={erreurs.jour}>
+        <Field id={`${prefixe}-jour`} label="Jour" required error={erreurs.jour}>
           <select
-            id="jour"
+            id={`${prefixe}-jour`}
             name="jour"
             required
             value={jour}
@@ -122,9 +149,9 @@ export default function SlotForm({
             ))}
           </select>
         </Field>
-        <Field id="heureDebut" label="Début" required error={erreurs.heureDebut}>
+        <Field id={`${prefixe}-heureDebut`} label="Début" required error={erreurs.heureDebut}>
           <input
-            id="heureDebut"
+            id={`${prefixe}-heureDebut`}
             name="heureDebut"
             type="time"
             required
@@ -132,13 +159,13 @@ export default function SlotForm({
             value={debut}
             onChange={(e) => setDebut(e.target.value)}
             aria-invalid={!!erreurs.heureDebut || undefined}
-            aria-describedby={idDescription("heureDebut", erreurs.heureDebut)}
+            aria-describedby={idDescription(`${prefixe}-heureDebut`, erreurs.heureDebut)}
             className={classeChamp(erreurs.heureDebut)}
           />
         </Field>
-        <Field id="heureFin" label="Fin" required error={erreurs.heureFin}>
+        <Field id={`${prefixe}-heureFin`} label="Fin" required error={erreurs.heureFin}>
           <input
-            id="heureFin"
+            id={`${prefixe}-heureFin`}
             name="heureFin"
             type="time"
             required
@@ -146,22 +173,22 @@ export default function SlotForm({
             value={fin}
             onChange={(e) => setFin(e.target.value)}
             aria-invalid={!!erreurs.heureFin || undefined}
-            aria-describedby={idDescription("heureFin", erreurs.heureFin)}
+            aria-describedby={idDescription(`${prefixe}-heureFin`, erreurs.heureFin)}
             className={classeChamp(erreurs.heureFin)}
           />
         </Field>
 
         <div className="sm:col-span-3 lg:col-span-1">
-          <Field id="matiereId" label="Matière" required error={erreurs.matiereId}>
+          <Field id={`${prefixe}-matiereId`} label="Matière" required error={erreurs.matiereId}>
             <div className="flex gap-2">
               <select
-                id="matiereId"
+                id={`${prefixe}-matiereId`}
                 name="matiereId"
                 required
                 value={matiereId}
                 onChange={(e) => changerMatiere(e.target.value)}
                 aria-invalid={!!erreurs.matiereId || undefined}
-                aria-describedby={idDescription("matiereId", erreurs.matiereId)}
+                aria-describedby={idDescription(`${prefixe}-matiereId`, erreurs.matiereId)}
                 className={classeChamp(erreurs.matiereId)}
               >
                 <option value="" disabled>
@@ -217,13 +244,13 @@ export default function SlotForm({
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
         <Field
-          id="enseignantId"
+          id={`${prefixe}-enseignantId`}
           label="Enseignant"
           hint={nomProfAffecte ? `Affecté à cette matière : ${nomProfAffecte}` : undefined}
           error={erreurs.enseignantId}
         >
           <select
-            id="enseignantId"
+            id={`${prefixe}-enseignantId`}
             name="enseignantId"
             value={enseignantId}
             onChange={(e) => setEnseignantId(e.target.value)}
@@ -237,9 +264,9 @@ export default function SlotForm({
             ))}
           </select>
         </Field>
-        <Field id="salleId" label="Salle" error={erreurs.salleId}>
+        <Field id={`${prefixe}-salleId`} label="Salle" error={erreurs.salleId}>
           <select
-            id="salleId"
+            id={`${prefixe}-salleId`}
             name="salleId"
             value={salleId}
             onChange={(e) => setSalleId(e.target.value)}
@@ -259,7 +286,7 @@ export default function SlotForm({
           disabled={enCours}
           className="h-11 w-full cursor-pointer rounded-md bg-action px-5 font-medium whitespace-nowrap text-on-action hover:bg-action-hover disabled:opacity-60 sm:col-span-2 lg:col-span-1 lg:w-auto"
         >
-          {enCours ? "Ajout…" : "Ajouter le cours"}
+          {enCours ? "Enregistrement…" : initialCreneau ? "Enregistrer les modifications" : "Ajouter le cours"}
         </button>
       </div>
 

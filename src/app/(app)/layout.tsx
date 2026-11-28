@@ -32,12 +32,21 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
               Administration
             </Link>
           )}
-          <Link
-            href="/payments/new"
-            className="hidden h-11 items-center rounded-md bg-gold-500 px-5 font-medium text-navy-900 hover:opacity-90 lg:flex"
-          >
-            + Nouvel encaissement
-          </Link>
+          {membre.role === "FORMATEUR" ? (
+            <Link
+              href="/dashboard"
+              className="hidden h-11 items-center rounded-md border border-border px-5 font-medium text-ink hover:bg-surface-100 lg:flex"
+            >
+              Espace professeur
+            </Link>
+          ) : (
+            <Link
+              href="/payments/new"
+              className="hidden h-11 items-center rounded-md bg-gold-500 px-5 font-medium text-navy-900 hover:opacity-90 lg:flex"
+            >
+              + Nouvel encaissement
+            </Link>
+          )}
           <UserButton />
         </header>
 

@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Wand2, X } from "lucide-react";
 import { appliquerProgramme, supprimerAffectation } from "./assignment-actions";
 import AssignmentForm from "./assignment-form";
-import { ETAT_VOLUME, etatVolume } from "@/lib/emploi-du-temps";
 
 export type LigneAffectation = {
   id: string;
@@ -28,9 +27,8 @@ type AssignmentsPanelProps = {
   peutModifier: boolean;
 };
 
-// Prévu · programmé · réalisé, avec une barre de progression des heures réalisées
+// Compare les heures réalisées au volume prévu ou programmé.
 function SuiviVolume({ a }: { a: LigneAffectation }) {
-  const etat = etatVolume(a.heuresProgrammees, a.volumeHoraire);
   const reference = a.volumeHoraire ?? a.heuresProgrammees;
   const pourcentage = reference > 0 ? Math.min(100, Math.round((a.heuresRealisees / reference) * 100)) : 0;
 
@@ -39,7 +37,6 @@ function SuiviVolume({ a }: { a: LigneAffectation }) {
       <p className="flex flex-wrap gap-x-2 text-ink-muted tabular-nums">
         <span>{a.heuresHebdo}/sem.</span>
         {a.volumeHoraire && <span>· prévu {a.volumeHoraire} h</span>}
-        <span className={`rounded-full px-1.5 ${ETAT_VOLUME[etat].classe}`}>programmé {a.heuresProgrammees} h</span>
       </p>
       <div className="flex items-center gap-2">
         <div className="h-1.5 flex-1 rounded-full bg-surface-100">

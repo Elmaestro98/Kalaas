@@ -26,7 +26,7 @@ Un même établissement peut donc proposer « Licence Informatique de gestion �
 | M1 — Paramétrage | Profil de l'établissement (NINEA, RCCM, pied de reçu), catalogue des formations, sessions | ✅ |
 | M1 ter — Matières | Programme de chaque formation (volume, CM/TD/TP, coefficient, crédits, semestre, UE, professeur habituel), listes déroulantes dans l'emploi du temps et les affectations, « + Nouvelle matière » depuis l'emploi du temps, reprise du programme en un clic, heures prévues / programmées / réalisées (d'après les appels) | ✅ |
 | M1 bis — Structure LMD | Années académiques, cycles (Licence, Master, Doctorat), filières et niveaux, tarif par niveau | ✅ |
-| M2 — Apprenants et inscriptions | Fiche apprenant, inscription avec échéancier automatique, remises et bourses tracées | ✅ |
+| M2 — Apprenants et inscriptions | Fiche apprenant avec photo facultative, inscription avec échéancier automatique, remises et bourses tracées, export Excel des inscrits par formation / niveau ou par session / classe | ✅ |
 | M2 bis — Réinscriptions et import | Réinscription annuelle (passage au niveau supérieur, redoublement), matricule étudiant, import Excel / CSV avec aperçu, doublons, inscription et reprise du « déjà payé » | ✅ |
 | M3 — Paiements et caisse | Espèces, Wave, Orange Money, virement ; paiements partiels répartis sur les échéances ; reçus numérotés ; annulation tracée ; journal de caisse | ✅ |
 | M3 bis | Reçu PDF (A5, filigrane si annulé) ✅ · clôture de caisse journalière par caissier (écart, commentaire obligatoire, blocage des espèces après clôture, vue direction) ✅ · paiement en ligne par lien Wave 🔜 | 🟡 |
@@ -37,8 +37,9 @@ Un même établissement peut donc proposer « Licence Informatique de gestion �
 | M5 ter — Professeurs | Fiches professeurs (permanents et vacataires, avec ou sans compte), affectation par matière et par classe, suivi des heures programmées / prévues, programmation envoyée par WhatsApp, « Ma semaine » pour le professeur connecté | ✅ |
 | M7 — Notes et UE | Unités d'enseignement par formation (code, semestre, crédits), coefficient par matière, évaluations pondérées (devoir, examen, TP… poids total 100 %, barème libre), grille de saisie des notes sur mobile (absent = 0, dispensé), saisie par le professeur de ses matières ou par la direction, verrouillage par la direction, résultats de la classe : moyenne par matière, UE (coefficients) et semestre (crédits), UE validée à 10 ou par compensation, crédits acquis, moyennes provisoires signalées, relevé de notes PDF (A4, par étudiant ou toute la classe, mention, rang, bilan annuel, filigrane « PROVISOIRE » tant que tout n'est pas verrouillé) | ✅ |
 | M6 — Tableau de bord et documents | Encaissé du jour / du mois, reste à recouvrer ✅ · attestation d'inscription et certificat de scolarité PDF (numéro unique ATT- / CS-, contenu figé, historique sur la fiche étudiant, refus si abandon ou transfert, assiduité sur le certificat) ✅ · exports Excel et PDF du tableau de bord 🔜 | 🟡 |
+| Espace étudiant — première étape | Activation par code individuel à usage unique, génération groupée par la direction, accès au dossier et aux inscriptions actives, révocation d'accès, gestion de la sécurité du compte via Clerk | ✅ |
 
-> **Hors MVP (phase 2)** : délibérations (jury, rattrapages, procès-verbaux) et procès-verbaux, relevés de notes, exceptions d'emploi du temps (cours annulés ou déplacés à une date précise), portail étudiant, application mobile native.
+> **Hors MVP (phase 2)** : délibérations (jury, rattrapages, procès-verbaux) et procès-verbaux, relevés de notes, exceptions d'emploi du temps (cours annulés ou déplacés à une date précise), modules avancés du portail étudiant (emploi du temps, présences, notes et paiements), application mobile native.
 
 ## Le système LMD dans Kalaas
 
@@ -141,9 +142,35 @@ L'application tourne sur [http://localhost:3000](http://localhost:3000).
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clé publique Clerk |
 | `CLERK_SECRET_KEY` | Clé secrète Clerk |
 | `CLERK_WEBHOOK_SIGNING_SECRET` | Vérification des webhooks Clerk (à venir) |
-| `NEXT_PUBLIC_SUPABASE_URL` | URL du projet Supabase (à venir, Storage) |
-| `SUPABASE_SERVICE_ROLE_KEY` | Accès serveur au Storage, ne jamais exposer côté client (à venir) |
+| `NEXT_PUBLIC_SUPABASE_URL` | URL du projet Supabase, utilisée par le stockage des photos |
+| `SUPABASE_SERVICE_ROLE_KEY` | Accès serveur au Storage ; secret, ne jamais exposer côté client |
 | `CRON_SECRET` | Protection des routes appelées par Vercel Cron (à venir) |
+
+L'espace étudiant permet à la direction de générer en lot des codes **différents** pour chaque
+apprenant actif sans accès. Les codes sont à usage unique, expirent après 7 jours et ne sont
+affichés qu'une seule fois. La double authentification des étudiants est facultative et passe par
+les réglages de sécurité de Clerk ; activez les facteurs souhaités et laissez leur activation
+facultative dans la configuration Clerk si vous voulez que chaque étudiant choisisse de l'utiliser.
+
+### Stockage des photos des apprenants et professeurs
+
+Les photos facultatives des apprenants et des professeurs sont stockées dans un bucket Supabase
+**privé** nommé `apprenants` (les photos de professeur sont rangées sous le dossier `enseignants`).
+Les logos et signatures des établissements sont stockés dans un second bucket privé nommé
+`etablissements`. Créez ces deux buckets dans Supabase avec une limite de 5 Mo et les types
+autorisés `image/jpeg`, `image/png` et `image/webp` pour `apprenants`, et `image/jpeg` et
+`image/png` pour `etablissements`. Appliquez les migrations Prisma avec `npx prisma migrate deploy`.
+Configurez `NEXT_PUBLIC_SUPABASE_URL` et
+`SUPABASE_SERVICE_ROLE_KEY` dans l'environnement serveur ; la clé de service ne doit jamais
+être ajoutée à une variable `NEXT_PUBLIC_*`.
+
+Kalaas conserve les chemins des objets dans la base, pas d'URL publique. La taille et la signature
+réelle de chaque fichier sont vérifiées côté serveur. Les médias privés sont servis via des routes
+authentifiées et restent accessibles uniquement à l'établissement concerné. Le logo et la signature
+configurés dans les paramètres sont intégrés aux PDF d'attestation. Les photos apprenants sont
+redimensionnées et converties en WebP à la lecture ; le navigateur revalide ensuite sa copie privée
+sans retransférer l'image si elle n'a pas changé. La limite des Server Actions est réglée à 12 Mo
+pour autoriser l'envoi simultané des deux images avec les données multipart.
 
 ## Structure du projet
 
@@ -161,7 +188,7 @@ kalaas/
 │   │   ├── onboarding/             # création de l'établissement
 │   │   └── (app)/                  # espace établissement (menu latéral)
 │   │       ├── dashboard/
-│   │       ├── courses/            # formations et sessions
+│   │       ├── courses/            # formations, sessions et export Excel des inscrits par classe
 │   │       ├── students/           # apprenants et fiche apprenant
 │   │       ├── enrollments/        # inscriptions et réinscriptions
 │   │       ├── payments/           # encaissements, reçus, journal de caisse

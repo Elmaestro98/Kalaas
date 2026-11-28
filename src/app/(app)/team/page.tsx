@@ -50,7 +50,7 @@ export default async function TeamPage() {
       <h1 className="text-2xl font-semibold lg:text-3xl">Équipe</h1>
       <p className="mt-1 text-sm text-ink-muted">
         {actifs.length} membre{actifs.length > 1 ? "s" : ""} actif{actifs.length > 1 ? "s" : ""} · les
-        {mots.apprenants} n&apos;ont pas besoin de compte
+        {mots.apprenants} disposent d&apos;un espace séparé, activé par code depuis leur dossier.
       </p>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_24rem] lg:items-start">

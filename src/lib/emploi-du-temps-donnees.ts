@@ -42,6 +42,8 @@ function versAffichage(c: CreneauCharge, details: (string | null | undefined)[])
     heureFin: c.heureFin,
     matiere: c.matiere,
     matiereId: c.matiereId,
+    enseignantId: c.enseignantId,
+    salleId: c.salleId,
     details: details.filter((d): d is string => Boolean(d)),
   };
 }

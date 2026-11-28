@@ -3,23 +3,19 @@ import { AlertTriangle, CheckCircle2, Lock } from "lucide-react";
 import type { DbInstitut } from "@/lib/prisma";
 import { formatDate, formatFcfa } from "@/lib/format";
 import { membresAvecCaisse } from "@/lib/caisse";
-import { rapportDuMois } from "@/lib/rapports-donnees";
+import type { RapportMois } from "@/lib/rapports-donnees";
 
 const JOUR_MS = 86_400_000;
 
 type DirectorSummaryProps = {
   db: DbInstitut;
   aujourdhui: Date;
-  debutMois: Date;
+  rapport: RapportMois;
 };
 
 // Bloc réservé au directeur : le vrai résultat du mois et ce qui demande son attention
-export default async function DirectorSummary({ db, aujourdhui, debutMois }: DirectorSummaryProps) {
-  const finMois = new Date(Date.UTC(debutMois.getUTCFullYear(), debutMois.getUTCMonth() + 1, 1));
-  const cle = `${debutMois.getUTCFullYear()}-${String(debutMois.getUTCMonth() + 1).padStart(2, "0")}`;
-
-  const [rapport, bulletins, membres, cloturesDuJour, ecarts] = await Promise.all([
-    rapportDuMois(db, debutMois, finMois, cle),
+export default async function DirectorSummary({ db, aujourdhui, rapport }: DirectorSummaryProps) {
+  const [bulletins, membres, cloturesDuJour, ecarts] = await Promise.all([
     db.vacation.aggregate({ where: { statut: "VALIDEE" }, _sum: { montantNet: true }, _count: true }),
     membresAvecCaisse(db, aujourdhui),
     db.clotureCaisse.findMany({ where: { date: aujourdhui }, select: { caissierId: true } }),

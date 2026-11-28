@@ -80,6 +80,8 @@ export default async function SettingsPage() {
             rccm: institut.rccm ?? "",
             piedRecu: institut.piedRecu ?? "",
           }}
+          logoPresent={Boolean(institut.logoStoragePath)}
+          signaturePresente={Boolean(institut.signatureStoragePath)}
         />
       </section>
 

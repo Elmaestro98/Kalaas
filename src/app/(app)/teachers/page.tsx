@@ -4,8 +4,9 @@ import type { Enseignant } from "@prisma/client";
 import { exigerRole } from "@/lib/tenant";
 import { dateDuJour } from "@/lib/echeancier";
 import { dureeTotaleHebdo } from "@/lib/emploi-du-temps";
-import { STATUT_ENSEIGNANT, initialesEnseignant, nomEnseignant } from "@/lib/enseignants";
+import { STATUT_ENSEIGNANT, nomEnseignant } from "@/lib/enseignants";
 import Badge from "@/components/ui/badge";
+import TeacherAvatar from "@/components/teacher-avatar";
 
 type Cours = { heureDebut: number; heureFin: number };
 
@@ -18,9 +19,14 @@ function Ligne({ e, cours }: { e: Enseignant; cours: Cours[] }) {
           e.actif ? "" : "opacity-60"
         }`}
       >
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-navy-900 text-sm font-semibold text-gold-500">
-          {initialesEnseignant(e)}
-        </span>
+        <TeacherAvatar
+          id={e.id}
+          prenom={e.prenom}
+          nom={e.nom}
+          hasPhoto={Boolean(e.photoStoragePath)}
+          className="size-10"
+          initialsClassName="text-sm"
+        />
         <span className="min-w-40 flex-1">
           <span className="flex items-center gap-2 font-semibold">
             {nomEnseignant(e)}

@@ -5,6 +5,7 @@ import { exigerRole } from "@/lib/tenant";
 import { dateDuJour } from "@/lib/echeancier";
 import { codeNiveau, niveauSuivant } from "@/lib/lmd";
 import { vocabulaire, type Vocabulaire } from "@/lib/etablissement";
+import StudentAvatar from "@/components/student-avatar";
 import EnrollmentForm, { type ApprenantExistant, type OptionSession } from "./enrollment-form";
 
 type NewEnrollmentPageProps = {
@@ -122,9 +123,14 @@ export default async function NewEnrollmentPage({ searchParams }: NewEnrollmentP
                       href={`/enrollments/new?apprenant=${a.id}`}
                       className="flex items-center gap-3 px-4 py-3 text-ink hover:bg-gold-100/50"
                     >
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-navy-900 text-sm font-semibold text-gold-500">
-                        {`${a.prenom[0] ?? ""}${a.nom[0] ?? ""}`.toUpperCase()}
-                      </span>
+                      <StudentAvatar
+                        id={a.id}
+                        prenom={a.prenom}
+                        nom={a.nom}
+                        hasPhoto={Boolean(a.photoStoragePath)}
+                        className="size-10"
+                        initialsClassName="text-sm"
+                      />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">
                           {a.prenom} {a.nom}

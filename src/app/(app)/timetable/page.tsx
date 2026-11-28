@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { Download } from "lucide-react";
+import { CalendarDays, Download, GraduationCap, Users } from "lucide-react";
 import { getContexte } from "@/lib/tenant";
 import { dateDuJour } from "@/lib/echeancier";
-import { dureeTotaleHebdo, minutesHebdo, nbSemaines } from "@/lib/emploi-du-temps";
+import { dureeTotaleHebdo, JOURS, minutesHebdo, nbSemaines } from "@/lib/emploi-du-temps";
 import { chargerEmploiDuTemps, type Vue } from "@/lib/emploi-du-temps-donnees";
 import { nomEnseignant } from "@/lib/enseignants";
 import AssignmentsPanel, { type LigneAffectation } from "./assignments-panel";
@@ -77,6 +77,12 @@ export default async function TimetablePage({ searchParams }: TimetablePageProps
 
   const sessionChoisie = vue === "classe" ? sessions.find((s) => s.id === id) : undefined;
   const semaines = sessionChoisie ? nbSemaines(sessionChoisie.dateDebut, sessionChoisie.dateFin) : 0;
+  const jourDakar = new Intl.DateTimeFormat("fr-FR", {
+    weekday: "long",
+    timeZone: "Africa/Dakar",
+  }).format(new Date());
+  const jourInitial = JOURS.find((jour) => jour.label.toLocaleLowerCase("fr-FR") === jourDakar)?.valeur ?? "LUNDI";
+  const joursPlanifies = new Set(emploi?.creneaux.map((creneau) => creneau.jour) ?? []).size;
 
   // Classe : programme de sa formation, affectations et séances réellement faites (appels)
   const [programme, affectationsBrutes, seancesFaites] = sessionChoisie
@@ -131,33 +137,38 @@ export default async function TimetablePage({ searchParams }: TimetablePageProps
 
   return (
     <div className="mx-auto max-w-7xl">
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="min-w-56 flex-1">
-          <h1 className="text-2xl font-semibold lg:text-3xl">Emplois du temps</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            Semaine type, répétée chaque semaine pendant toute la session.
+      <header className="relative overflow-hidden rounded-lg border border-navy-700 bg-navy-900 px-5 py-5 text-white shadow-[var(--shadow-card)] sm:flex sm:items-center sm:justify-between sm:gap-6 sm:px-7 sm:py-6">
+        <div className="absolute inset-y-0 left-0 w-1.5 bg-gold-500" aria-hidden="true" />
+        <div className="min-w-0 pl-1">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold-500">Organisation des cours</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Emplois du temps</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/70">
+            Une semaine lisible pour coordonner les classes, les professeurs et les salles.
           </p>
         </div>
         {emploi && id && (
           <a
             href={`/timetable/pdf?vue=${vue}&id=${id}`}
-            className="flex h-11 items-center gap-2 rounded-md bg-gold-500 px-5 font-medium text-navy-900 hover:opacity-90"
+            className="mt-4 inline-flex h-11 shrink-0 items-center gap-2 rounded-md bg-gold-500 px-4 font-semibold text-navy-900 transition-colors hover:bg-[#D4B570] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:mt-0"
           >
             <Download size={18} aria-hidden="true" />
-            Télécharger le PDF
+            Exporter en PDF
           </a>
         )}
-      </div>
+      </header>
 
       {!estFormateur && (
-        <nav aria-label="Type d'emploi du temps" className="mt-6 inline-flex gap-1 rounded-md border border-border bg-surface-200 p-1">
+        <nav
+          aria-label="Type d'emploi du temps"
+          className="mt-5 flex w-full gap-1 overflow-x-auto rounded-md border border-border bg-surface-200 p-1 sm:inline-flex sm:w-auto"
+        >
           {ONGLETS.map((o) => (
             <Link
               key={o.vue}
               href={`/timetable?vue=${o.vue}`}
               aria-current={vue === o.vue ? "page" : undefined}
-              className={`flex h-9 items-center rounded-sm px-4 text-sm ${
-                vue === o.vue ? "bg-navy-900 font-semibold text-white" : "text-ink-muted hover:text-ink"
+              className={`flex h-10 flex-1 items-center justify-center whitespace-nowrap rounded-sm px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-700 sm:flex-none sm:px-5 ${
+                vue === o.vue ? "bg-navy-900 font-semibold text-white" : "text-ink-muted hover:bg-surface-100 hover:text-ink"
               }`}
             >
               {o.label}
@@ -167,15 +178,16 @@ export default async function TimetablePage({ searchParams }: TimetablePageProps
       )}
 
       {!id ? (
-        <div className="mt-6 rounded-lg border border-dashed border-border bg-surface-200 p-10 text-center">
-          <p className="text-sm text-ink-muted">{messageVide}</p>
+        <div className="mt-5 rounded-lg border border-dashed border-border bg-surface-200 px-6 py-12 text-center">
+          <CalendarDays className="mx-auto text-gold-700" size={28} aria-hidden="true" />
+          <p className="mt-3 font-semibold">{messageVide}</p>
           {vue === "salle" && estDirecteur && (
-            <Link href="/settings" className="mt-2 inline-block text-sm font-semibold">
+            <Link href="/settings" className="mt-3 inline-block text-sm font-semibold text-gold-700 hover:underline">
               Ajouter des salles →
             </Link>
           )}
           {vue === "enseignant" && !estFormateur && (
-            <Link href="/teachers" className="mt-2 inline-block text-sm font-semibold">
+            <Link href="/teachers" className="mt-3 inline-block text-sm font-semibold text-gold-700 hover:underline">
               Ajouter des professeurs →
             </Link>
           )}
@@ -183,7 +195,10 @@ export default async function TimetablePage({ searchParams }: TimetablePageProps
       ) : (
         <>
           {!estFormateur && (
-            <div className="mt-4">
+            <div className="mt-4 flex flex-col gap-2 rounded-lg border border-border bg-surface-200 p-4 sm:flex-row sm:items-center sm:gap-5 sm:px-5">
+              <span className="shrink-0 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                Afficher le planning de
+              </span>
               <EntitySelect
                 vue={vue}
                 valeur={id}
@@ -194,16 +209,44 @@ export default async function TimetablePage({ searchParams }: TimetablePageProps
           )}
 
           {emploi && (
-            <div className="mt-6">
-              <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  <h2 className="text-lg font-semibold">{emploi.titre}</h2>
-                  <p className="text-sm text-ink-muted">{emploi.sousTitre}</p>
+            <div className="mt-5 space-y-5">
+              <section className="overflow-hidden rounded-lg border border-border bg-surface-200">
+                <div className="flex items-start gap-3 border-b border-border px-4 py-4 sm:px-5">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-gold-100 text-gold-700">
+                    {vue === "enseignant" ? (
+                      <GraduationCap size={20} aria-hidden="true" />
+                    ) : vue === "classe" ? (
+                      <Users size={20} aria-hidden="true" />
+                    ) : (
+                      <CalendarDays size={20} aria-hidden="true" />
+                    )}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="truncate text-lg font-semibold sm:text-xl">{emploi.titre}</h2>
+                    <p className="mt-1 text-sm text-ink-muted">{emploi.sousTitre}</p>
+                  </div>
                 </div>
-                <p className="text-sm text-ink-muted">
-                  {emploi.creneaux.length} cours · {dureeTotaleHebdo(emploi.creneaux)} par semaine
-                </p>
-              </div>
+                <div className="grid grid-cols-2 divide-x divide-border">
+                  <div className="px-4 py-3 sm:px-5">
+                    <p className="text-xs text-ink-muted">Cours par semaine</p>
+                    <p className="mt-1 text-lg font-semibold tabular-nums">
+                      {emploi.creneaux.length}
+                      <span className="ml-1 text-xs font-normal text-ink-muted">
+                        {emploi.creneaux.length === 1 ? "cours" : "cours"}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="px-4 py-3 sm:px-5">
+                    <p className="text-xs text-ink-muted">Jours occupés</p>
+                    <p className="mt-1 text-lg font-semibold tabular-nums">
+                      {joursPlanifies}
+                      <span className="ml-1 text-xs font-normal text-ink-muted">
+                        sur {emploi.creneaux.some((creneau) => creneau.jour === "DIMANCHE") ? 7 : 6} jours
+                      </span>
+                    </p>
+                  </div>
+                </div>
+              </section>
 
               {vue === "classe" && (
                 <AssignmentsPanel
@@ -224,9 +267,9 @@ export default async function TimetablePage({ searchParams }: TimetablePageProps
               {vue === "classe" && estDirecteur && (
                 <details
                   open={emploi.creneaux.length === 0}
-                  className="group mb-5 rounded-lg border border-border bg-surface-200"
+                  className="group rounded-lg border border-border bg-surface-200"
                 >
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 font-semibold">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 py-4 font-semibold transition-colors hover:bg-surface-100 sm:px-5">
                     <span className="flex items-center gap-2">
                       <span className="flex size-7 items-center justify-center rounded-full bg-gold-500 text-navy-900">+</span>
                       Ajouter un cours
@@ -248,7 +291,27 @@ export default async function TimetablePage({ searchParams }: TimetablePageProps
                 </details>
               )}
 
-              <WeekGrid creneaux={emploi.creneaux} peutModifier={vue === "classe" && estDirecteur} />
+              <WeekGrid
+                key={id}
+                creneaux={emploi.creneaux}
+                peutModifier={vue === "classe" && estDirecteur}
+                jourInitial={jourInitial}
+                edition={
+                  vue === "classe" && estDirecteur && sessionChoisie
+                    ? {
+                        sessionId: sessionChoisie.id,
+                        formationId: sessionChoisie.formationId,
+                        enseignants,
+                        salles: salles.map((s) => ({ id: s.id, nom: s.nom })),
+                        matieres: programme,
+                        affectations: affectations.map((a) => ({
+                          matiereId: a.matiereId,
+                          enseignantId: a.enseignantId,
+                        })),
+                      }
+                    : undefined
+                }
+              />
             </div>
           )}
         </>

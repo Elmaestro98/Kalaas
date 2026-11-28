@@ -8,6 +8,12 @@ import { exigerRole } from "@/lib/tenant";
 import { normaliserTelephone } from "@/lib/telephone";
 import { calculerRemise, dateDuJour, genererEcheances } from "@/lib/echeancier";
 import { prochainMatricule } from "@/lib/matricules";
+import {
+  ErreurPhotoApprenant,
+  supprimerPhotoApprenant,
+  televerserPhotoApprenant,
+  validerPhotoApprenant,
+} from "@/lib/photo-apprenants";
 
 const MSG_TELEPHONE = "Numéro invalide (ex. 77 123 45 67).";
 
@@ -88,6 +94,7 @@ export type ChampInscription =
   | "sexe"
   | "diplomeAcces"
   | "pieceIdentite"
+  | "photo"
   | "tuteurNom"
   | "tuteurTelephone"
   | "sessionId"
@@ -122,6 +129,25 @@ export async function creerInscription(
 
   const resultat = schemaInscription.safeParse(brut);
   const erreurs: EtatInscription["erreurs"] = {};
+  const photoFormulaire = formData.get("photo");
+  const fichierPhoto =
+    photoFormulaire instanceof File && photoFormulaire.size > 0 ? photoFormulaire : null;
+  if (fichierPhoto && brut.apprenantId) {
+    erreurs.photo = "La photo peut être ajoutée lors de la création d'un nouvel apprenant.";
+  }
+  if (photoFormulaire !== null && !(photoFormulaire instanceof File)) {
+    erreurs.photo = "Fichier photo invalide.";
+  }
+  if (fichierPhoto) {
+    try {
+      await validerPhotoApprenant(fichierPhoto);
+    } catch (e) {
+      erreurs.photo =
+        e instanceof ErreurPhotoApprenant
+          ? e.message
+          : "Impossible de vérifier cette photo. Vérifiez le fichier puis réessayez.";
+    }
+  }
   if (!resultat.success) {
     const { fieldErrors } = z.flattenError(resultat.error);
     for (const [champ, messages] of Object.entries(fieldErrors)) {
@@ -200,6 +226,20 @@ export async function creerInscription(
   // Année d'entrée du matricule : début de l'année académique, sinon année en cours
   const anneeEntree = (session.anneeAcademique?.dateDebut ?? aujourdhui).getUTCFullYear();
 
+  let photoStoragePath: string | null = null;
+  if (fichierPhoto) {
+    try {
+      photoStoragePath = await televerserPhotoApprenant(institut.id, fichierPhoto);
+    } catch (e) {
+      return erreur(
+        "photo",
+        e instanceof ErreurPhotoApprenant
+          ? e.message
+          : "Impossible d'enregistrer la photo. Vérifiez la configuration du stockage puis réessayez.",
+      );
+    }
+  }
+
   let apprenantId: string;
   try {
     apprenantId = await db.$transaction(async (tx) => {
@@ -240,6 +280,7 @@ export async function creerInscription(
             pieceIdentite: vide(d.pieceIdentite),
             tuteurNom: vide(d.tuteurNom),
             tuteurTelephone: d.tuteurTelephone?.trim() ? normaliserTelephone(d.tuteurTelephone) : null,
+            photoStoragePath,
           },
         });
         idApprenant = cree.id;
@@ -300,6 +341,13 @@ export async function creerInscription(
       return idApprenant;
     });
   } catch (e) {
+    if (photoStoragePath) {
+      try {
+        await supprimerPhotoApprenant(photoStoragePath);
+      } catch (erreurNettoyage) {
+        console.error("Nettoyage de la photo après échec d'inscription impossible", erreurNettoyage);
+      }
+    }
     if (e instanceof Error && e.message === "SESSION_COMPLETE") {
       return erreur("sessionId", "Cette session est complète.");
     }

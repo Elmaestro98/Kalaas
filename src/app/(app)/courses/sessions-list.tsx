@@ -1,8 +1,11 @@
+import Link from "next/link";
+import { Download } from "lucide-react";
 import { formatDate } from "@/lib/format";
 import { STATUT_SESSION, statutSession } from "@/lib/sessions";
 
 export type LigneSession = {
   id: string;
+  exportHref: string;
   nom: string;
   formation: string;
   annee: string | null;
@@ -77,6 +80,7 @@ export default function SessionsList({ sessions }: { sessions: LigneSession[] })
               <th scope="col" className="px-4 py-3">Formateur</th>
               <th scope="col" className="px-4 py-3">Places</th>
               <th scope="col" className="px-4 py-3">Statut</th>
+              <th scope="col" className="px-4 py-3 text-right">Liste</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -100,6 +104,16 @@ export default function SessionsList({ sessions }: { sessions: LigneSession[] })
                 </td>
                 <td className="px-4 py-3">
                   <Statut debut={s.dateDebut} fin={s.dateFin} />
+                </td>
+                <td className="px-4 py-3 text-right">
+                  <Link
+                    href={s.exportHref}
+                    aria-label={`Exporter la liste des inscrits de ${s.nom}`}
+                    title="Télécharger la liste Excel"
+                    className="inline-flex size-9 items-center justify-center rounded-md border border-border text-ink hover:bg-surface-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-700"
+                  >
+                    <Download size={16} aria-hidden="true" />
+                  </Link>
                 </td>
               </tr>
             ))}
@@ -127,6 +141,13 @@ export default function SessionsList({ sessions }: { sessions: LigneSession[] })
             <div className="mt-3">
               <Places inscrits={s.inscrits} capacite={s.capacite} />
             </div>
+            <Link
+              href={s.exportHref}
+              className="mt-4 inline-flex h-10 items-center gap-2 rounded-md border border-border px-3 text-sm font-medium text-ink hover:bg-surface-100"
+            >
+              <Download size={16} aria-hidden="true" />
+              Télécharger la liste Excel
+            </Link>
           </li>
         ))}
       </ul>

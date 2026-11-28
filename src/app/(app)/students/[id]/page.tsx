@@ -21,8 +21,10 @@ import {
   statutFinancier,
 } from "@/lib/echeancier";
 import Badge from "@/components/ui/badge";
+import StudentAvatar from "@/components/student-avatar";
 import { TYPES_DOCUMENT } from "@/lib/documents";
 import DocumentForm from "./document-form";
+import PortalAccessPanel from "./portal-access-panel";
 
 type StudentPageProps = {
   params: Promise<{ id: string }>;
@@ -36,7 +38,7 @@ const STATUT_INSCRIPTION = {
 } as const;
 
 export default async function StudentPage({ params }: StudentPageProps) {
-  const { institut, db } = await exigerRole("DIRECTEUR", "CAISSIER");
+  const { institut, membre, db } = await exigerRole("DIRECTEUR", "CAISSIER");
   const mots = vocabulaire(institut.typeEtablissement);
   const { id } = await params;
 
@@ -56,11 +58,30 @@ export default async function StudentPage({ params }: StudentPageProps) {
           _count: { select: { notes: true } },
         },
       },
+      accesPortail: {
+        select: {
+          activeLe: true,
+          utilisateur: { select: { email: true } },
+        },
+      },
     },
   });
   if (!apprenant) {
     notFound();
   }
+
+  const codeActivationEnCours =
+    membre.role === "DIRECTEUR"
+      ? await db.codeActivationApprenant.findFirst({
+          where: {
+            apprenantId: apprenant.id,
+            utiliseLe: null,
+            revoqueLe: null,
+            expireLe: { gt: new Date() },
+          },
+          select: { id: true },
+        })
+      : null;
 
   const echeancesEnCours = apprenant.inscriptions
     .filter((i) => i.statut === "ACTIVE" || i.statut === "TERMINEE")
@@ -132,9 +153,14 @@ export default async function StudentPage({ params }: StudentPageProps) {
 
       {/* Identité et actions */}
       <section className="mt-4 flex flex-col gap-4 rounded-lg border border-border bg-surface-200 p-5 lg:flex-row lg:items-center lg:p-6">
-        <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-navy-900 text-lg font-semibold text-gold-500">
-          {`${apprenant.prenom[0] ?? ""}${apprenant.nom[0] ?? ""}`.toUpperCase()}
-        </span>
+        <StudentAvatar
+          id={apprenant.id}
+          prenom={apprenant.prenom}
+          nom={apprenant.nom}
+          hasPhoto={Boolean(apprenant.photoStoragePath)}
+          className="size-14"
+          initialsClassName="text-lg"
+        />
         <div className="flex-1">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-semibold">
@@ -420,6 +446,23 @@ export default async function StudentPage({ params }: StudentPageProps) {
           )}
         </aside>
       </div>
+
+      {membre.role === "DIRECTEUR" && (
+        <div className="mt-6 rounded-lg border border-border bg-surface-200 p-5 lg:p-6">
+          <PortalAccessPanel
+            apprenantId={apprenant.id}
+            acces={
+              apprenant.accesPortail
+                ? {
+                    email: apprenant.accesPortail.utilisateur.email,
+                    activeLe: apprenant.accesPortail.activeLe,
+                  }
+                : null
+            }
+            codeEnCours={Boolean(codeActivationEnCours)}
+          />
+        </div>
+      )}
     </div>
   );
 }

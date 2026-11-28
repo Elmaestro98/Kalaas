@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
 
   const synthese = classeur.addWorksheet("Synthèse");
   synthese.addRow([`${institut.nom} — État des heures ${cle}`]).font = { bold: true, size: 13 };
-  synthese.addRow(["Heures réalisées = cours dont l'appel a été enregistré. Montant = heures × tarif horaire."]);
+  synthese.addRow(["Heures réalisées = cours pointés ou régularisés par la direction. Montant = heures × tarif horaire."]);
   synthese.addRow([]);
   const entete = synthese.addRow([
     "Professeur",
@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
     "Heures réalisées",
     "Tarif horaire (FCFA)",
     "Montant (FCFA)",
-    "Cours sans appel",
+    "Cours sans pointage",
   ]);
   entete.font = { bold: true, color: { argb: "FFFFFFFF" } };
   entete.eachCell((c) => {
@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
       l.heures,
       l.tarifHoraire ?? "",
       l.montant ?? "",
-      l.coursSansAppel,
+      l.coursSansPointage,
     ]);
   }
   const total = synthese.addRow([
@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
     Math.round(lignes.reduce((s, l) => s + l.heures, 0) * 10) / 10,
     "",
     lignes.reduce((s, l) => s + (l.montant ?? 0), 0),
-    lignes.reduce((s, l) => s + l.coursSansAppel, 0),
+    lignes.reduce((s, l) => s + l.coursSansPointage, 0),
   ]);
   total.font = { bold: true };
   synthese.columns = [{ width: 28 }, { width: 12 }, { width: 12 }, { width: 16 }, { width: 18 }, { width: 16 }, { width: 16 }];

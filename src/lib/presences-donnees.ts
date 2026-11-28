@@ -12,7 +12,9 @@ export type CoursDuJour = {
   classe: string;
   enseignant: string | null;
   salle: string | null;
+  effectif: number;
   appel: { presents: number; total: number } | null; // null = appel pas encore fait
+  pointage: { annule: boolean } | null;
 };
 
 // Cours prévus à une date (d'après l'emploi du temps), avec l'état de l'appel.
@@ -37,11 +39,26 @@ export async function chargerCoursDuJour(
         where: { date },
         select: { presences: { select: { statut: true } } },
       },
+      pointages: {
+        where: { date },
+        select: { annuleLe: true },
+      },
     },
   });
 
+  const sessionIds = [...new Set(creneaux.map((creneau) => creneau.session.id))];
+  const effectifs = sessionIds.length
+    ? await db.inscription.groupBy({
+        by: ["sessionId"],
+        where: { sessionId: { in: sessionIds }, statut: "ACTIVE" },
+        _count: { _all: true },
+      })
+    : [];
+  const effectifParSession = new Map(effectifs.map((groupe) => [groupe.sessionId, groupe._count._all]));
+
   return creneaux.map((c) => {
     const seance = c.seances[0];
+    const effectif = effectifParSession.get(c.session.id) ?? 0;
     return {
       creneauId: c.id,
       sessionId: c.session.id,
@@ -51,12 +68,14 @@ export async function chargerCoursDuJour(
       classe: `${c.session.formation.intitule} · ${c.session.nom}`,
       enseignant: c.enseignant ? nomEnseignant(c.enseignant) : null,
       salle: c.salle?.nom ?? null,
+      effectif,
       appel: seance
         ? {
             presents: seance.presences.filter((p) => p.statut === "PRESENT" || p.statut === "RETARD").length,
-            total: seance.presences.length,
+            total: effectif,
           }
         : null,
+      pointage: c.pointages[0] ? { annule: Boolean(c.pointages[0].annuleLe) } : null,
     };
   });
 }
