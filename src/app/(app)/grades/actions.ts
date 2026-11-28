@@ -15,7 +15,7 @@ const schemaEvaluation = z.object({
   sessionId: z.string().min(1),
   matiereId: z.string().min(1),
   intitule: z.string().trim().min(2, "Indiquez l'intitulé (ex. Devoir 1).").max(60, "60 caractères maximum."),
-  type: z.enum(["DEVOIR", "EXAMEN", "TP", "ORAL", "PROJET", "AUTRE"]),
+  type: z.enum(["DEVOIR", "EXAMEN", "CONTROLE_CONTINU", "EXAMEN_SYNTHESE", "TP", "ORAL", "PROJET", "AUTRE"]),
   date: z.string().optional(),
   poids: z.coerce.number().int("Poids entier (en %).").min(1, "Poids d'au moins 1 %.").max(100, "100 % maximum."),
   bareme: z.coerce.number().int("Barème entier.").min(1, "Barème invalide.").max(100, "Barème de 100 maximum."),

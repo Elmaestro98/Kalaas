@@ -67,6 +67,7 @@ enum CycleFormation {
   LICENCE
   MASTER
   DOCTORAT
+  SANTE
   PRESCOLAIRE
   ELEMENTAIRE
   MOYEN
@@ -269,6 +270,7 @@ model Institut {
   affectations        Affectation[]
   invitations         Invitation[]
   matieres            Matiere[]
+  modulesSante        ModuleSante[]
   unitesEnseignement  UniteEnseignement[]
   evaluations         Evaluation[]
   notes               Note[]
@@ -302,10 +304,10 @@ model Utilisateur {
   superAdmin  Boolean  @default(false)
   createdAt   DateTime @default(now())
 
-  membres        Membre[]
+  membres         Membre[]
   accesApprenants AccesApprenant[]
-  journalAudit   JournalAudit[]
-  activites      ActiviteJour[]
+  journalAudit    JournalAudit[]
+  activites       ActiviteJour[]
 }
 
 model Membre {
@@ -319,24 +321,24 @@ model Membre {
   institut    Institut    @relation(fields: [institutId], references: [id])
   utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id])
 
-  sessionsAnimees     Session[]
-  paiementsEncaisses  Paiement[]
-  annulations         Annulation[]
-  cloturesCaisse      ClotureCaisse[]
-  fondsCaisse         FondsCaisse[]        @relation("FondsCaisse")
-  relancesEnvoyees    Relance[]
-  ficheEnseignant     Enseignant?
-  appels              Seance[]
-  pointagesEnseignant PointageEnseignant[] @relation("PointagePointePar")
-  pointagesAnnules    PointageEnseignant[] @relation("PointageAnnulePar")
-  documentsDelivres   DocumentDelivre[]
-  vacationsValidees   Vacation[]           @relation("VacationValidee")
-  vacationsPayees     Vacation[]           @relation("VacationPayee")
-  depensesSaisies     Depense[]            @relation("DepenseSaisie")
-  depensesAnnulees    Depense[]            @relation("DepenseAnnulee")
-  codesActivationEmis  CodeActivationApprenant[] @relation("CodeActivationEmis")
-  reclamationsTransmises ReclamationNote[]   @relation("ReclamationTransmise")
-  reclamationsTraitees   ReclamationNote[]   @relation("ReclamationTraitee")
+  sessionsAnimees        Session[]
+  paiementsEncaisses     Paiement[]
+  annulations            Annulation[]
+  cloturesCaisse         ClotureCaisse[]
+  fondsCaisse            FondsCaisse[]             @relation("FondsCaisse")
+  relancesEnvoyees       Relance[]
+  ficheEnseignant        Enseignant?
+  appels                 Seance[]
+  pointagesEnseignant    PointageEnseignant[]      @relation("PointagePointePar")
+  pointagesAnnules       PointageEnseignant[]      @relation("PointageAnnulePar")
+  documentsDelivres      DocumentDelivre[]
+  vacationsValidees      Vacation[]                @relation("VacationValidee")
+  vacationsPayees        Vacation[]                @relation("VacationPayee")
+  depensesSaisies        Depense[]                 @relation("DepenseSaisie")
+  depensesAnnulees       Depense[]                 @relation("DepenseAnnulee")
+  codesActivationEmis    CodeActivationApprenant[] @relation("CodeActivationEmis")
+  reclamationsTransmises ReclamationNote[]         @relation("ReclamationTransmise")
+  reclamationsTraitees   ReclamationNote[]         @relation("ReclamationTraitee")
 
   @@unique([institutId, utilisateurId])
   @@index([utilisateurId])
@@ -397,6 +399,7 @@ model Formation {
   sessions           Session[]
   matieres           Matiere[]
   unitesEnseignement UniteEnseignement[]
+  modulesSante       ModuleSante[]
 
   @@index([institutId])
   @@index([institutId, cycle, filiere, niveau])
@@ -481,6 +484,7 @@ model Matiere {
   credits              Int?
   semestre             Int?
   ueId                 String?
+  moduleSanteId        String?
   enseignantHabituelId String?
   ordre                Int      @default(0)
   active               Boolean  @default(true)
@@ -494,12 +498,40 @@ model Matiere {
   affectations       Affectation[]
   seances            Seance[]
   unite              UniteEnseignement?      @relation(fields: [ueId], references: [id], onDelete: SetNull)
+  moduleSante        ModuleSante?            @relation(fields: [moduleSanteId], references: [id], onDelete: SetNull)
   evaluations        Evaluation[]
   appreciations      AppreciationMatiere[]
   acquisitions       AcquisitionCompetence[]
 
   @@unique([formationId, intitule])
   @@index([institutId])
+  @@index([moduleSanteId])
+}
+
+// Formation Santé : une cohorte/niveau regroupe des modules, eux-mêmes composés de plusieurs matières.
+model ModuleSante {
+  id              String   @id @default(cuid())
+  institutId      String
+  formationId     String
+  code            String?
+  intitule        String
+  niveau          Int?
+  poidsContinu    Int      @default(40)
+  poidsSynthese   Int      @default(60)
+  seuilValidation Int      @default(10)
+  credits         Int?
+  ordre           Int      @default(0)
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  institut  Institut  @relation(fields: [institutId], references: [id])
+  formation Formation @relation(fields: [formationId], references: [id])
+  matieres  Matiere[]
+
+  @@unique([formationId, intitule])
+  @@index([institutId])
+  @@index([formationId, niveau])
 }
 
 model Salle {
@@ -568,10 +600,10 @@ model Apprenant {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
-  institut     Institut      @relation(fields: [institutId], references: [id])
-  inscriptions Inscription[]
-  paiements    Paiement[]
-  accesPortail   AccesApprenant?
+  institut        Institut                  @relation(fields: [institutId], references: [id])
+  inscriptions    Inscription[]
+  paiements       Paiement[]
+  accesPortail    AccesApprenant?
   codesActivation CodeActivationApprenant[]
 
   @@unique([institutId, matricule])
@@ -990,6 +1022,8 @@ model Invitation {
 enum TypeEvaluation {
   DEVOIR
   EXAMEN
+  CONTROLE_CONTINU
+  EXAMEN_SYNTHESE
   TP
   ORAL
   PROJET
@@ -1062,9 +1096,9 @@ model Note {
   saisieParId   String?
   updatedAt     DateTime   @updatedAt
 
-  institut    Institut    @relation(fields: [institutId], references: [id])
-  evaluation  Evaluation  @relation(fields: [evaluationId], references: [id])
-  inscription Inscription @relation(fields: [inscriptionId], references: [id])
+  institut     Institut          @relation(fields: [institutId], references: [id])
+  evaluation   Evaluation        @relation(fields: [evaluationId], references: [id])
+  inscription  Inscription       @relation(fields: [inscriptionId], references: [id])
   reclamations ReclamationNote[]
 
   @@unique([evaluationId, inscriptionId])
@@ -1073,24 +1107,24 @@ model Note {
 }
 
 model ReclamationNote {
-  id                    String               @id @default(cuid())
+  id                    String                @id @default(cuid())
   institutId            String
   noteId                String
   inscriptionId         String
-  messageEtudiant       String               @db.Text
+  messageEtudiant       String                @db.Text
   statut                StatutReclamationNote @default(A_TRAITER)
   valeurInitiale        Int
   professeurId          String?
   transmiseParId        String?
   transmiseLe           DateTime?
-  reponseProfesseur     String?              @db.Text
+  reponseProfesseur     String?               @db.Text
   reponseProfesseurLe   DateTime?
   traiteeParId          String?
-  reponseAdministration String?              @db.Text
+  reponseAdministration String?               @db.Text
   valeurFinale          Int?
   clotureeLe            DateTime?
-  createdAt             DateTime             @default(now())
-  updatedAt             DateTime             @updatedAt
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
 
   institut     Institut    @relation(fields: [institutId], references: [id])
   note         Note        @relation(fields: [noteId], references: [id])

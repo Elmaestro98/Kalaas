@@ -1,6 +1,6 @@
-import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, Image as PdfImage, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { formatDate } from "@/lib/format";
-import { LIBELLE_DECISION, formatNote, mention, moyennePonderee } from "@/lib/notes";
+import { LIBELLE_DECISION, bilanAnnuelLmd, formatNote, mention, moyennePonderee } from "@/lib/notes";
 import { cleSemestre, type BlocSemestre, type EnTeteReleve, type Releve } from "@/lib/notes-donnees";
 
 // Couleurs du design system Kalaas (identiques au reçu)
@@ -63,6 +63,12 @@ const styles = StyleSheet.create({
   },
   signatures: { marginTop: 22, flexDirection: "row", justifyContent: "space-between" },
   cachet: { width: 170, height: 60, borderWidth: 1, borderColor: BORDURE, borderStyle: "dashed", marginTop: 4 },
+  logo: { width: 58, height: 58, objectFit: "contain" },
+  enteteTexte: { flex: 1 },
+  cachetImage: { width: 170, height: 60, objectFit: "contain" },
+  rattrapage: { marginTop: 10, padding: 8, borderWidth: 1, borderColor: ROUGE, backgroundColor: "#FDECEC", color: ROUGE, fontSize: 9 },
+  annuelValide: { color: VERT },
+  annuelNonValide: { color: ROUGE },
   piedPage: {
     position: "absolute",
     bottom: 20,
@@ -79,7 +85,7 @@ const styles = StyleSheet.create({
 });
 
 export type ReleveNotesPdfProps = {
-  etablissement: { nom: string; coordonnees: string; mentions: string; ville: string | null };
+  etablissement: { nom: string; coordonnees: string; mentions: string; ville: string | null; logo: string | null; signature: string | null };
   enTete: EnTeteReleve;
   blocs: BlocSemestre[];
   lmd: boolean;
@@ -118,8 +124,10 @@ export default function ReleveNotesPdf({ etablissement, enTete, blocs, lmd, defi
         const moyenneAnnuelle = moyennePonderee(
           semestres.map((s) => ({ valeur: s.res?.moyenne ?? null, poids: s.res?.creditsTotal ?? 0 })),
         );
-        const creditsAcquis = semestres.reduce((t, s) => t + (s.res?.creditsAcquis ?? 0), 0);
-        const creditsTotal = semestres.reduce((t, s) => t + (s.res?.creditsTotal ?? 0), 0);
+        const bilan = bilanAnnuelLmd(
+          semestres.map((s) => s.res).filter((res): res is NonNullable<typeof res> => Boolean(res)),
+          definitif && semestres.every((s) => s.res?.complete),
+        );
         const ref = reference(r, enTete.anneeAcademique);
 
         return (
@@ -127,10 +135,13 @@ export default function ReleveNotesPdf({ etablissement, enTete, blocs, lmd, defi
             {provisoire && <Text style={styles.filigrane} fixed>PROVISOIRE</Text>}
 
             <View style={styles.entete}>
-              <View style={{ maxWidth: 280 }}>
-                <Text style={styles.etablissement}>{etablissement.nom}</Text>
-                {etablissement.coordonnees ? <Text style={styles.petit}>{etablissement.coordonnees}</Text> : null}
-                {etablissement.mentions ? <Text style={styles.petit}>{etablissement.mentions}</Text> : null}
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10, maxWidth: 290 }}>
+                {etablissement.logo ? <PdfImage src={etablissement.logo} style={styles.logo} /> : null}
+                <View style={styles.enteteTexte}>
+                  <Text style={styles.etablissement}>{etablissement.nom}</Text>
+                  {etablissement.coordonnees ? <Text style={styles.petit}>{etablissement.coordonnees}</Text> : null}
+                  {etablissement.mentions ? <Text style={styles.petit}>{etablissement.mentions}</Text> : null}
+                </View>
               </View>
               <View>
                 <Text style={styles.surtitre}>
@@ -246,9 +257,21 @@ export default function ReleveNotesPdf({ etablissement, enTete, blocs, lmd, defi
               <View style={styles.annuel} wrap={false}>
                 <Text style={styles.label}>BILAN DE L&apos;ANNÉE</Text>
                 <Text style={[styles.chiffre, { fontSize: 11 }]}>
-                  Moyenne annuelle : {formatNote(moyenneAnnuelle)} / 20 · Crédits acquis : {creditsAcquis} / {creditsTotal}
+                  Moyenne annuelle : {formatNote(moyenneAnnuelle)} / 20 · Crédits acquis : {bilan.creditsAcquis} / {bilan.creditCible}
                   {mention(moyenneAnnuelle) ? ` · Mention ${mention(moyenneAnnuelle)}` : ""}
                 </Text>
+                <Text style={[styles.chiffre, { fontSize: 10, ...(bilan.valide ? styles.annuelValide : styles.annuelNonValide) }]}>
+                  {bilan.valide === null
+                    ? "Bilan provisoire"
+                    : bilan.valide
+                      ? "Année validée"
+                      : "Année non validée"}
+                </Text>
+                {bilan.valide === false && bilan.rattrapages.length > 0 && (
+                  <Text style={styles.rattrapage}>
+                    Session de rattrapage obligatoire : semestre{bilan.rattrapages.length > 1 ? "s" : ""} {bilan.rattrapages.join(" et ")}.
+                  </Text>
+                )}
               </View>
             )}
 
@@ -267,7 +290,11 @@ export default function ReleveNotesPdf({ etablissement, enTete, blocs, lmd, defi
                   Fait à {etablissement.ville ?? "................"}, le {formatDate(dateEdition)}
                 </Text>
                 <Text style={[styles.gras, { marginTop: 4 }]}>Le Directeur des études</Text>
-                <View style={styles.cachet} />
+                {etablissement.signature ? (
+                  <PdfImage src={etablissement.signature} style={styles.cachetImage} />
+                ) : (
+                  <View style={styles.cachet} />
+                )}
               </View>
             </View>
 

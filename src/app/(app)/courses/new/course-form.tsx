@@ -7,7 +7,7 @@ import Field, { classeChamp, idDescription } from "@/components/ui/field";
 import MoneyInput from "@/components/ui/money-input";
 import { formatFcfa } from "@/lib/format";
 import { grouperMontants, repartirMontant } from "@/lib/echeancier";
-import { CYCLES, aDesNiveaux, codeNiveau, estLmd, estScolaire, intituleNiveau, type Cycle } from "@/lib/lmd";
+import { CYCLES, aDesNiveaux, codeNiveau, estLmd, estSante, estScolaire, intituleNiveau, type Cycle } from "@/lib/lmd";
 
 const etatInitial: EtatFormation = { erreurs: {}, erreurGenerale: null };
 
@@ -23,6 +23,7 @@ const CHOIX_CYCLES: { valeur: Cycle; label: string; detail: string }[] = [
   { valeur: "LICENCE", label: "Licence", detail: "L1 · L2 · L3" },
   { valeur: "MASTER", label: "Master", detail: "M1 · M2" },
   { valeur: "DOCTORAT", label: "Doctorat", detail: "D1 · D2 · D3" },
+  { valeur: "SANTE", label: "Santé", detail: "Niveau 1 → 12 · Cohortes" },
   { valeur: "PRESCOLAIRE", label: "Préscolaire", detail: "PS · MS · GS" },
   { valeur: "ELEMENTAIRE", label: "Élémentaire", detail: "CI → CM2" },
   { valeur: "MOYEN", label: "Moyen", detail: "6e → 3e" },
@@ -50,11 +51,12 @@ export default function CourseForm({ filieres }: { filieres: string[] }) {
 
   const erreurs = etatMasque === etat ? {} : etat.erreurs;
   const lmd = estLmd(cycle);
+  const sante = estSante(cycle);
   const scolaire = estScolaire(cycle);
   const avecNiveaux = aDesNiveaux(cycle);
   // Filière en LMD (obligatoire), série au lycée (facultative)
-  const avecFiliere = lmd || cycle === "SECONDAIRE";
-  const aideFiliere = lmd ? AIDE_FILIERE : AIDE_SERIE;
+  const avecFiliere = lmd || sante || cycle === "SECONDAIRE";
+  const aideFiliere = lmd ? AIDE_FILIERE : sante ? "Ex. Soins infirmiers, Sage-femme, Kinésithérapie" : AIDE_SERIE;
   const filiereSaisie = avecFiliere ? filiere : "";
   const groupes = grouperMontants(repartirMontant(prix, nbMensualites));
   const total = frais + prix;
@@ -131,15 +133,15 @@ export default function CourseForm({ filieres }: { filieres: string[] }) {
               {avecFiliere ? (
                 <Field
                   id="filiere"
-                  label={lmd ? "Filière" : "Série"}
-                  required={lmd}
+                  label={lmd ? "Filière" : sante ? "Spécialité santé" : "Série"}
+                  required={lmd || sante}
                   hint={aideFiliere}
                   error={erreurs.filiere}
                 >
                   <input
                     id="filiere"
                     name="filiere"
-                    required={lmd}
+                    required={lmd || sante}
                     maxLength={80}
                     list="filieres-existantes"
                     autoComplete="off"
@@ -178,7 +180,7 @@ export default function CourseForm({ filieres }: { filieres: string[] }) {
             </div>
             <p className="rounded-md bg-surface-100 px-4 py-3 text-sm">
               <span className="text-ink-muted">Intitulé : </span>
-              <b>{lmd && !filiereSaisie.trim() ? "—" : intituleNiveau(cycle, filiereSaisie, niveau)}</b>
+              <b>{(lmd || sante) && !filiereSaisie.trim() ? "—" : intituleNiveau(cycle, filiereSaisie, niveau)}</b>
               <span className="mt-1 block text-xs text-ink-muted">
                 {scolaire
                   ? "Créez une formation par niveau : chaque niveau a son propre tarif. Les classes (6e A, 6e B…) s'ouvrent ensuite comme sessions."

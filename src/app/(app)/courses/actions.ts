@@ -5,14 +5,14 @@ import { revalidatePath } from "next/cache";
 import { flash } from "@/lib/flash";
 import { redirect } from "next/navigation";
 import { exigerRole } from "@/lib/tenant";
-import { CYCLES, aDesNiveaux, codeNiveau, estLmd, intituleNiveau } from "@/lib/lmd";
+import { CYCLES, aDesNiveaux, codeNiveau, estLmd, estSante, intituleNiveau } from "@/lib/lmd";
 
 const MONTANT_MAX = 100_000_000;
 
 const schemaFormation = z
   .object({
     cycle: z.enum(
-      ["FORMATION_COURTE", "LICENCE", "MASTER", "DOCTORAT", "PRESCOLAIRE", "ELEMENTAIRE", "MOYEN", "SECONDAIRE"],
+      ["FORMATION_COURTE", "LICENCE", "MASTER", "DOCTORAT", "SANTE", "PRESCOLAIRE", "ELEMENTAIRE", "MOYEN", "SECONDAIRE"],
       "Choisissez le type de formation.",
     ),
     intitule: z.string().trim().max(120, "120 caractères maximum."),
@@ -50,7 +50,7 @@ const schemaFormation = z
       return;
     }
     // La filière est obligatoire en LMD ; à l'école, la série (lycée) est facultative
-    if (estLmd(d.cycle) && d.filiere.length < 2) {
+    if ((estLmd(d.cycle) || estSante(d.cycle)) && d.filiere.length < 2) {
       ctx.addIssue({ code: "custom", path: ["filiere"], message: "Indiquez la filière (ex. Informatique de gestion)." });
     }
     const max = CYCLES[d.cycle].niveaux.length;

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowLeft, FileDown } from "lucide-react";
 import { exigerRole } from "@/lib/tenant";
 import { vocabulaire } from "@/lib/etablissement";
-import { LIBELLE_DECISION, SEUIL_VALIDATION, formatNote } from "@/lib/notes";
+import { LIBELLE_DECISION, SEUIL_VALIDATION, bilanAnnuelLmd, formatNote } from "@/lib/notes";
 import { chargerResultatsClasse, classesPourNotes, cleSemestre } from "@/lib/notes-donnees";
 import ClassSelect from "../class-select";
 import { estScolaire } from "@/lib/lmd";
@@ -140,6 +140,97 @@ export default async function ResultsPage({ searchParams }: ResultsPageProps) {
           Certaines évaluations ne sont pas verrouillées : les relevés porteront la mention « PROVISOIRE ». Verrouillez-les
           dans « Notes » pour éditer des relevés définitifs.
         </p>
+      )}
+      {resultats?.sante && resultats.lignes.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-lg font-semibold">Modules de la cohorte</h2>
+          <p className="mt-1 text-sm text-ink-muted">
+            Contrôle continu et examen de synthèse sont pondérés selon la configuration de chaque module.
+          </p>
+          <div className="mt-2 overflow-x-auto rounded-lg border border-border bg-surface-200">
+            <table className="w-full min-w-[720px] text-sm">
+              <thead className="bg-surface-100 text-xs text-ink-muted">
+                <tr>
+                  <th scope="col" className="px-3 py-2 text-left font-semibold">{mots.Apprenant}</th>
+                  {resultats.modulesSante.map((module) => (
+                    <th key={module.id} scope="col" className="border-l border-border px-3 py-2 text-center font-semibold">
+                      {module.code ? `${module.code} · ` : ""}{module.intitule}
+                      <span className="block font-normal">{module.poidsContinu}/{module.poidsSynthese} · seuil {module.seuilValidation}/20</span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {resultats.lignes.map((ligne) => (
+                  <tr key={ligne.inscriptionId} className="border-t border-border">
+                    <th scope="row" className="px-3 py-2 text-left font-medium">{ligne.nom}</th>
+                    {resultats.modulesSante.map((module) => {
+                      const resultat = ligne.modulesSante[module.id];
+                      return (
+                        <td
+                          key={module.id}
+                          className={`border-l border-border px-3 py-2 text-center ${resultat?.valide === false ? "text-danger" : resultat?.valide ? "text-success" : "text-ink-muted"}`}
+                        >
+                          {formatNote(resultat?.moyenne ?? null)}
+                          {resultat?.valide === null
+                            ? ""
+                            : resultat.valide
+                              ? " · Validé"
+                              : " · À rattraper"}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+      {resultats?.lmd && resultats.lignes.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-lg font-semibold">Bilan annuel · 60 crédits</h2>
+          <div className="mt-2 overflow-x-auto rounded-lg border border-border bg-surface-200">
+            <table className="w-full min-w-[520px] text-sm">
+              <thead className="bg-surface-100 text-xs text-ink-muted">
+                <tr>
+                  <th scope="col" className="px-3 py-2 text-left font-semibold">{mots.Apprenant}</th>
+                  <th scope="col" className="px-3 py-2 text-center font-semibold">Crédits acquis</th>
+                  <th scope="col" className="px-3 py-2 text-center font-semibold">Décision annuelle</th>
+                  <th scope="col" className="px-3 py-2 text-left font-semibold">Rattrapage</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {resultats.lignes.map((ligne) => {
+                  const semestres = resultats.blocs
+                    .map((bloc) => ligne.semestres[cleSemestre(bloc.semestre)])
+                    .filter((semestre): semestre is NonNullable<typeof semestre> => Boolean(semestre));
+                  const definitif =
+                    resultats.toutVerrouille && semestres.every((semestre) => semestre.complete);
+                  const bilan = bilanAnnuelLmd(semestres, definitif);
+                  return (
+                    <tr key={ligne.inscriptionId}>
+                      <th scope="row" className="px-3 py-2 text-left font-medium">{ligne.nom}</th>
+                      <td className="px-3 py-2 text-center tabular-nums">
+                        {bilan.creditsAcquis}/{bilan.creditCible}
+                      </td>
+                      <td className={`px-3 py-2 text-center font-semibold ${bilan.valide === false ? "text-danger" : bilan.valide ? "text-success" : "text-ink-muted"}`}>
+                        {bilan.valide === null ? "Provisoire" : bilan.valide ? "Année validée" : "Année non validée"}
+                      </td>
+                      <td className="px-3 py-2">
+                        {bilan.rattrapages.length
+                          ? `Session de rattrapage · S${bilan.rattrapages.join(" et S")}`
+                          : bilan.valide
+                            ? "Aucun"
+                            : "—"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
 
       {!resultats || resultats.lignes.length === 0 ? (

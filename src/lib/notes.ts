@@ -7,11 +7,21 @@
 // Absent = 0 ; dispensé = l'évaluation ne compte pas ; note non saisie = moyenne provisoire.
 
 export type StatutNoteSaisie = "NOTEE" | "ABSENT" | "DISPENSE";
-export type TypeEvaluationSaisie = "DEVOIR" | "EXAMEN" | "TP" | "ORAL" | "PROJET" | "AUTRE";
+export type TypeEvaluationSaisie =
+  | "DEVOIR"
+  | "EXAMEN"
+  | "CONTROLE_CONTINU"
+  | "EXAMEN_SYNTHESE"
+  | "TP"
+  | "ORAL"
+  | "PROJET"
+  | "AUTRE";
 
 export const TYPES_EVALUATION: { valeur: TypeEvaluationSaisie; label: string }[] = [
   { valeur: "DEVOIR", label: "Devoir" },
   { valeur: "EXAMEN", label: "Examen" },
+  { valeur: "CONTROLE_CONTINU", label: "Contrôle continu" },
+  { valeur: "EXAMEN_SYNTHESE", label: "Examen de synthèse" },
   { valeur: "TP", label: "TP" },
   { valeur: "ORAL", label: "Oral" },
   { valeur: "PROJET", label: "Projet" },
@@ -119,6 +129,16 @@ export type ResultatSemestre = {
   valide: boolean | null;
 };
 
+export type BilanAnnuelLmd = {
+  creditsAcquis: number;
+  creditsTotal: number;
+  creditCible: number;
+  valide: boolean | null;
+  rattrapages: number[];
+};
+
+export const CREDITS_ANNUELS_LMD = 60;
+
 export function resultatSemestre(ues: UEPourCalcul[]): ResultatSemestre {
   const calculees = ues.map((ue) => ({
     id: ue.id,
@@ -152,6 +172,33 @@ export function resultatSemestre(ues: UEPourCalcul[]): ResultatSemestre {
       .reduce((s, u) => s + u.credits, 0),
     creditsTotal: resultats.reduce((s, u) => s + u.credits, 0),
     valide: semestreValide,
+  };
+}
+
+// Un semestre est validé à 10/20, avec compensation intra-semestrielle.
+// L'année LMD est validée dès que 60 crédits sont acquis sur les deux semestres.
+// Le second semestre peut aussi être de rattrapage pour les UE du premier semestre non acquises.
+export function bilanAnnuelLmd(
+  semestres: ResultatSemestre[],
+  definitif: boolean,
+): BilanAnnuelLmd {
+  const creditsAcquis = semestres.reduce((total, semestre) => total + semestre.creditsAcquis, 0);
+  const creditsTotal = semestres.reduce((total, semestre) => total + semestre.creditsTotal, 0);
+  const rattrapages = definitif
+    ? semestres
+        .map((semestre, index) => ({ semestre: semestre, numero: index + 1 }))
+        .filter(({ semestre }) => semestre.valide === false)
+        .map(({ numero }) => numero)
+    : [];
+
+  return {
+    creditsAcquis,
+    creditsTotal,
+    creditCible: CREDITS_ANNUELS_LMD,
+    valide: definitif
+      ? creditsAcquis >= CREDITS_ANNUELS_LMD
+      : null,
+    rattrapages,
   };
 }
 

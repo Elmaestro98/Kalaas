@@ -1,8 +1,9 @@
 import "server-only";
 import type { DbInstitut } from "@/lib/prisma";
 import { dateDuJour } from "@/lib/echeancier";
-import { codeNiveau, estLmd } from "@/lib/lmd";
+import { codeNiveau, estLmd, estSante } from "@/lib/lmd";
 import {
+  arrondi2,
   moyenneMatiere,
   rang,
   resultatSemestre,
@@ -72,14 +73,37 @@ export type LigneResultat = {
   matricule: string | null;
   moyennes: Record<string, MoyenneMatiere>; // par matière
   semestres: Record<string, ResultatSemestre>; // par semestre (clé « S1 », « S? »)
+  modulesSante: Record<string, ResultatModuleSante>;
+};
+
+export type ResultatModuleSante = {
+  moyenneContinu: number | null;
+  moyenneSynthese: number | null;
+  moyenne: number | null;
+  complete: boolean;
+  valide: boolean | null;
 };
 
 export type ResultatsClasse = {
   lmd: boolean;
+  sante: boolean;
   blocs: BlocSemestre[];
   lignes: LigneResultat[];
+  modulesSante: ModuleSanteResultat[];
   nbEvaluations: number;
-  toutVerrouille: boolean; // toutes les évaluations verrouillées par la direction
+  toutVerrouille: boolean;
+};
+
+export type ModuleSanteResultat = {
+  id: string;
+  code: string | null;
+  intitule: string;
+  niveau: number | null;
+  poidsContinu: number;
+  poidsSynthese: number;
+  seuilValidation: number;
+  credits: number | null;
+  matieres: ColonneMatiere[]; // toutes les évaluations verrouillées par la direction
 };
 
 export const cleSemestre = (s: number | null) => (s ? `S${s}` : "S?");
@@ -91,8 +115,9 @@ export async function chargerResultatsClasse(db: DbInstitut, sessionId: string):
   });
   if (!session) return null;
   const lmd = estLmd(session.formation.cycle);
+  const sante = estSante(session.formation.cycle);
 
-  const [matieres, ues, evaluations, inscriptions] = await Promise.all([
+  const [matieres, ues, modulesSanteConfig, evaluations, inscriptions] = await Promise.all([
     db.matiere.findMany({
       where: { formationId: session.formation.id, active: true },
       orderBy: [{ ordre: "asc" }, { intitule: "asc" }],
@@ -101,9 +126,20 @@ export async function chargerResultatsClasse(db: DbInstitut, sessionId: string):
       where: { formationId: session.formation.id, active: true },
       orderBy: [{ semestre: "asc" }, { ordre: "asc" }, { intitule: "asc" }],
     }),
+    db.moduleSante.findMany({
+      where: { formationId: session.formation.id, active: true },
+      orderBy: [{ niveau: "asc" }, { ordre: "asc" }, { intitule: "asc" }],
+      include: {
+        matieres: {
+          where: { active: true },
+          orderBy: [{ ordre: "asc" }, { intitule: "asc" }],
+          select: { id: true, intitule: true, coefficient: true },
+        },
+      },
+    }),
     db.evaluation.findMany({
       where: { sessionId },
-      select: { matiereId: true, poids: true, bareme: true, verrouillee: true, notes: { select: { inscriptionId: true, statut: true, valeur: true } } },
+      select: { matiereId: true, type: true, poids: true, bareme: true, verrouillee: true, notes: { select: { inscriptionId: true, statut: true, valeur: true } } },
     }),
     db.inscription.findMany({
       where: { sessionId, statut: { in: ["ACTIVE", "TERMINEE"] } },
@@ -166,20 +202,88 @@ export async function chargerResultatsClasse(db: DbInstitut, sessionId: string):
         }));
         semestres[cleSemestre(b.semestre)] = resultatSemestre(pourCalcul);
       }
+      const resultatsModulesSante: Record<string, ResultatModuleSante> = {};
+      for (const module of modulesSanteConfig) {
+        const matieresModule = module.matieres;
+        let sommeContinu = 0;
+        let poidsContinu = 0;
+        let sommeSynthese = 0;
+        let poidsSynthese = 0;
+        let complete = matieresModule.length > 0;
+
+        for (const matiere of matieresModule) {
+          const evaluationsMatiere = evaluations.filter((e) => e.matiereId === matiere.id);
+          const calcul = (types: string[]) => {
+            const selection = evaluationsMatiere.filter((e) => types.includes(e.type));
+            const moyenne = moyenneMatiere(
+              selection.map((e) => {
+                const note = e.notes.find((n) => n.inscriptionId === i.id);
+                return {
+                  poids: e.poids,
+                  bareme: e.bareme,
+                  note: note ? { statut: note.statut as StatutNoteSaisie, valeur: note.valeur } : null,
+                };
+              }),
+            );
+            if (selection.length === 0) complete = false;
+            return moyenne;
+          };
+          const continu = calcul(["CONTROLE_CONTINU", "DEVOIR", "TP", "ORAL", "PROJET", "AUTRE"]);
+          const synthese = calcul(["EXAMEN_SYNTHESE", "EXAMEN"]);
+          if (!continu.complete || !synthese.complete) complete = false;
+          if (continu.moyenne !== null) {
+            sommeContinu += continu.moyenne * (matiere.coefficient ?? 1);
+            poidsContinu += matiere.coefficient ?? 1;
+          }
+          if (synthese.moyenne !== null) {
+            sommeSynthese += synthese.moyenne * (matiere.coefficient ?? 1);
+            poidsSynthese += matiere.coefficient ?? 1;
+          }
+        }
+
+        const moyenneContinu = poidsContinu > 0 ? arrondi2(sommeContinu / poidsContinu) : null;
+        const moyenneSynthese = poidsSynthese > 0 ? arrondi2(sommeSynthese / poidsSynthese) : null;
+        const moyenne =
+          moyenneContinu !== null && moyenneSynthese !== null
+            ? arrondi2(
+                (moyenneContinu * module.poidsContinu + moyenneSynthese * module.poidsSynthese) / 100,
+              )
+            : null;
+        resultatsModulesSante[module.id] = {
+          moyenneContinu,
+          moyenneSynthese,
+          moyenne,
+          complete,
+          valide: moyenne === null ? null : moyenne >= module.seuilValidation,
+        };
+      }
       return {
         inscriptionId: i.id,
         nom: `${i.apprenant.nom.toUpperCase()} ${i.apprenant.prenom}`,
         matricule: i.apprenant.matricule,
         moyennes,
         semestres,
+        modulesSante: resultatsModulesSante,
       };
     })
     .sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
 
   return {
     lmd,
+    sante,
     blocs,
     lignes,
+    modulesSante: modulesSanteConfig.map((module) => ({
+      id: module.id,
+      code: module.code,
+      intitule: module.intitule,
+      niveau: module.niveau,
+      poidsContinu: module.poidsContinu,
+      poidsSynthese: module.poidsSynthese,
+      seuilValidation: module.seuilValidation,
+      credits: module.credits,
+      matieres: module.matieres,
+    })),
     nbEvaluations: evaluations.length,
     toutVerrouille: evaluations.length > 0 && evaluations.every((e) => e.verrouillee),
   };

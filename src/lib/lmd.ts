@@ -5,13 +5,14 @@ export type Cycle =
   | "LICENCE"
   | "MASTER"
   | "DOCTORAT"
+  | "SANTE"
   | "PRESCOLAIRE"
   | "ELEMENTAIRE"
   | "MOYEN"
   | "SECONDAIRE";
 
 // Trois familles : formation courte, enseignement supérieur LMD, école (maternelle → lycée)
-export type Famille = "COURTE" | "LMD" | "SCOLAIRE";
+export type Famille = "COURTE" | "LMD" | "SANTE" | "SCOLAIRE";
 
 type InfoCycle = {
   label: string;
@@ -25,6 +26,25 @@ export const CYCLES: Record<Cycle, InfoCycle> = {
   LICENCE: { label: "Licence", famille: "LMD", niveaux: ["L1", "L2", "L3"], ton: "info" },
   MASTER: { label: "Master", famille: "LMD", niveaux: ["M1", "M2"], ton: "gold" },
   DOCTORAT: { label: "Doctorat", famille: "LMD", niveaux: ["D1", "D2", "D3"], ton: "success" },
+  SANTE: {
+    label: "Santé",
+    famille: "SANTE",
+    niveaux: [
+      "Niveau 1",
+      "Niveau 2",
+      "Niveau 3",
+      "Niveau 4",
+      "Niveau 5",
+      "Niveau 6",
+      "Niveau 7",
+      "Niveau 8",
+      "Niveau 9",
+      "Niveau 10",
+      "Niveau 11",
+      "Niveau 12",
+    ],
+    ton: "success",
+  },
   PRESCOLAIRE: { label: "Préscolaire", famille: "SCOLAIRE", niveaux: ["PS", "MS", "GS"], ton: "neutral" },
   ELEMENTAIRE: {
     label: "Élémentaire",
@@ -44,12 +64,17 @@ export const ORDRE_CYCLES: Cycle[] = [
   "LICENCE",
   "MASTER",
   "DOCTORAT",
+  "SANTE",
   "FORMATION_COURTE",
 ];
 
 // Licence, Master, Doctorat : unités d'enseignement, crédits, semestres
 export function estLmd(cycle: Cycle): boolean {
   return CYCLES[cycle].famille === "LMD";
+}
+
+export function estSante(cycle: Cycle): boolean {
+  return CYCLES[cycle].famille === "SANTE";
 }
 
 // Maternelle → lycée

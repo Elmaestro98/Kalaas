@@ -4,6 +4,26 @@ import type { NextRequest } from "next/server";
 import { exigerRole } from "@/lib/tenant";
 import { chargerReleves } from "@/lib/notes-donnees";
 import ReleveNotesPdf from "@/lib/pdf/releve-notes-pdf";
+import ReleveSantePdf from "@/lib/pdf/releve-sante-pdf";
+import { lireAssetEtablissement } from "@/lib/assets-etablissement";
+
+async function imageEnDataUrl(
+  institutId: string,
+  type: "logo" | "signature",
+  chemin: string | null,
+): Promise<string | null> {
+  if (!chemin) return null;
+  const reponse = await lireAssetEtablissement(institutId, type, chemin);
+  if (!reponse.ok) {
+    throw new Error(`Impossible de charger l'image ${type} de l'établissement (HTTP ${reponse.status}).`);
+  }
+  const contentType = reponse.headers.get("Content-Type")?.split(";")[0];
+  if (!contentType || !["image/jpeg", "image/png"].includes(contentType)) {
+    throw new Error(`L'image ${type} de l'établissement n'est pas au format autorisé.`);
+  }
+  const contenu = Buffer.from(await reponse.arrayBuffer()).toString("base64");
+  return `data:${contentType};base64,${contenu}`;
+}
 
 // Nom de fichier sans accents ni espaces : « DIOP Awa » → « diop-awa »
 function slug(texte: string) {
@@ -34,17 +54,37 @@ export async function GET(request: NextRequest) {
     return new Response("Aucune évaluation dans cette classe", { status: 404 });
   }
 
+  const [logo, signature] = await Promise.all([
+    imageEnDataUrl(institut.id, "logo", institut.logoStoragePath),
+    imageEnDataUrl(institut.id, "signature", institut.signatureStoragePath),
+  ]);
+
+  const proprietesEtablissement = {
+    nom: institut.nom,
+    coordonnees: [[institut.adresse, institut.ville].filter(Boolean).join(", "), institut.telephone]
+      .filter(Boolean)
+      .join(" - "),
+    mentions: [institut.ninea && `NINEA ${institut.ninea}`, institut.rccm && `RCCM ${institut.rccm}`]
+      .filter(Boolean)
+      .join(" - "),
+    ville: institut.ville,
+    logo,
+    signature,
+  };
+
   const pdf = await renderToBuffer(
-    createElement(ReleveNotesPdf, {
+    donnees.resultats.sante
+      ? createElement(ReleveSantePdf, {
+          etablissement: proprietesEtablissement,
+          enTete: donnees.enTete,
+          modules: donnees.resultats.modulesSante,
+          definitif: donnees.resultats.toutVerrouille,
+          releves: donnees.releves,
+          dateEdition: new Date(),
+        }) as ReactElement<DocumentProps>
+      : createElement(ReleveNotesPdf, {
       etablissement: {
-        nom: institut.nom,
-        coordonnees: [[institut.adresse, institut.ville].filter(Boolean).join(", "), institut.telephone]
-          .filter(Boolean)
-          .join(" - "),
-        mentions: [institut.ninea && `NINEA ${institut.ninea}`, institut.rccm && `RCCM ${institut.rccm}`]
-          .filter(Boolean)
-          .join(" - "),
-        ville: institut.ville,
+        ...proprietesEtablissement,
       },
       enTete: donnees.enTete,
       blocs: donnees.resultats.blocs,

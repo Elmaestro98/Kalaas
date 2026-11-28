@@ -3,6 +3,7 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 const estPublique = createRouteMatcher([
   "/",
   "/sign-in(.*)",
+  "/guide-utilisation(.*)",
   "/espace-etudiant(.*)",
   "/api/webhooks(.*)",
 ]);

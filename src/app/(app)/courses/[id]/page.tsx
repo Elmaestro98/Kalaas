@@ -4,12 +4,13 @@ import { ArrowLeft, Plus } from "lucide-react";
 import type { Enseignant, Matiere } from "@prisma/client";
 import { exigerRole } from "@/lib/tenant";
 import { formatFcfa } from "@/lib/format";
-import { CYCLES, aDesNiveaux, codeNiveau, estLmd, estScolaire } from "@/lib/lmd";
+import { CYCLES, aDesNiveaux, codeNiveau, estLmd, estSante, estScolaire } from "@/lib/lmd";
 import { nomEnseignant } from "@/lib/enseignants";
 import Badge from "@/components/ui/badge";
 import { basculerMatiere, basculerUE } from "../subject-actions";
 import SubjectForm from "./subject-form";
 import UEForm from "./ue-form";
+import ModuleSanteForm from "./module-sante-form";
 
 type CoursePageProps = {
   params: Promise<{ id: string }>;
@@ -22,6 +23,8 @@ const texte = (n: number | null) => (n === null ? "" : String(n));
 function LigneMatiere({
   m,
   lmd,
+  sante,
+  modulesSante,
   formationId,
   enseignants,
   ues,
@@ -29,6 +32,8 @@ function LigneMatiere({
 }: {
   m: MatiereAvecProf;
   lmd: boolean;
+  sante: boolean;
+  modulesSante: { id: string; libelle: string }[];
   formationId: string;
   enseignants: { id: string; nom: string }[];
   ues: { id: string; libelle: string }[];
@@ -64,6 +69,8 @@ function LigneMatiere({
             <SubjectForm
               formationId={formationId}
               lmd={lmd}
+              sante={sante}
+              modulesSante={modulesSante}
               enseignants={enseignants}
               ues={ues}
               valeurs={{
@@ -78,6 +85,7 @@ function LigneMatiere({
                 credits: texte(m.credits),
                 semestre: texte(m.semestre),
                 ueId: m.ueId ?? "",
+                moduleSanteId: m.moduleSanteId ?? "",
                 enseignantHabituelId: m.enseignantHabituelId ?? "",
               }}
             />
@@ -107,6 +115,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
         include: { enseignantHabituel: { select: { prenom: true, nom: true } } },
       },
       unitesEnseignement: { orderBy: [{ semestre: "asc" }, { ordre: "asc" }, { intitule: "asc" }] },
+      modulesSante: { orderBy: [{ niveau: "asc" }, { ordre: "asc" }, { intitule: "asc" }] },
       _count: { select: { sessions: true } },
     },
   });
@@ -119,8 +128,9 @@ export default async function CoursePage({ params }: CoursePageProps) {
   ).map((e) => ({ id: e.id, nom: nomEnseignant(e) }));
 
   const lmd = estLmd(formation.cycle);
+  const sante = estSante(formation.cycle);
   // École : on ouvre des « classes » (CM1 A, CM1 B…) plutôt que des sessions
-  const groupe = estScolaire(formation.cycle) ? "classe" : "session";
+  const groupe = estScolaire(formation.cycle) ? "classe" : sante ? "cohorte" : "session";
   const actives = formation.matieres.filter((m) => m.active);
   const inactives = formation.matieres.filter((m) => !m.active);
   const uesActives = formation.unitesEnseignement.filter((u) => u.active);
@@ -141,7 +151,14 @@ export default async function CoursePage({ params }: CoursePageProps) {
   const sansUE = (semestre: number | null) =>
     actives.filter((m) => (!m.ueId || !uesActives.some((u) => u.id === m.ueId)) && m.semestre === semestre);
 
-  const propsLigne = { lmd, formationId: formation.id, enseignants, ues: optionsUE, modifiable: estDirecteur };
+  const modulesSante = formation.modulesSante
+    .filter((module) => module.active)
+    .map((module) => ({
+      id: module.id,
+      libelle: `${module.code ? `${module.code} · ` : ""}${module.intitule}${module.niveau ? ` · Niveau ${module.niveau}` : ""}`,
+    }));
+
+  const propsLigne = { lmd, sante, modulesSante, formationId: formation.id, enseignants, ues: optionsUE, modifiable: estDirecteur };
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -181,11 +198,53 @@ export default async function CoursePage({ params }: CoursePageProps) {
             </p>
           </div>
 
-          {actives.length === 0 && uesActives.length === 0 ? (
+          {actives.length === 0 && uesActives.length === 0 && (!sante || formation.modulesSante.length === 0) ? (
             <p className="px-5 py-6 text-sm text-ink-muted">
               {lmd
                 ? "Commencez par créer les UE de chaque semestre (colonne de droite), puis ajoutez leurs matières avec leur coefficient."
+                : sante
+                  ? "Commencez par créer les modules Santé, puis rattachez leurs matières dans le formulaire « Ajouter une matière »."
                 : "Aucune matière. Ajoutez le programme : chaque matière a un coefficient, utilisé pour la moyenne générale."}
+          ) : sante ? (
+            <>
+              {formation.modulesSante.filter((module) => module.active).map((module) => {
+                const matieresModule = actives.filter((m) => m.moduleSanteId === module.id);
+                return (
+                  <section key={module.id} className="border-b border-border">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 bg-surface-100 px-5 py-3">
+                      <h3 className="font-semibold">
+                        {module.code && <span className="mr-2 font-mono text-gold-700">{module.code}</span>}
+                        {module.intitule}
+                      </h3>
+                      <p className="text-xs text-ink-muted">
+                        Niveau {module.niveau ?? formation.niveau ?? 1} · Contrôle continu {module.poidsContinu} % · Synthèse {module.poidsSynthese} % · seuil {module.seuilValidation}/20
+                      </p>
+                    </div>
+                    {matieresModule.length > 0 ? (
+                      <ul className="divide-y divide-border">
+                        {matieresModule.map((m) => (
+                          <LigneMatiere key={m.id} m={m} {...propsLigne} />
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="px-5 py-3 text-xs text-ink-muted">Aucune matière dans ce module.</p>
+                    )}
+                  </section>
+                );
+              })}
+              {actives.filter((m) => !m.moduleSanteId || !formation.modulesSante.some((module) => module.id === m.moduleSanteId)).length > 0 && (
+                <div className="border-b border-border">
+                  <p className="bg-warning-soft px-5 py-2 text-xs font-semibold text-warning">Matières sans module Santé</p>
+                  <ul className="divide-y divide-border">
+                    {actives
+                      .filter((m) => !m.moduleSanteId || !formation.modulesSante.some((module) => module.id === m.moduleSanteId))
+                      .map((m) => (
+                        <LigneMatiere key={m.id} m={m} {...propsLigne} />
+                      ))}
+                  </ul>
+                </div>
+              )}
+            </>
             </p>
           ) : !lmd ? (
             <ul className="divide-y divide-border">
@@ -310,9 +369,25 @@ export default async function CoursePage({ params }: CoursePageProps) {
                 </p>
               </div>
             )}
+            {sante && (
+              <div className="rounded-lg border border-border bg-surface-200 p-5">
+                <h2 className="mb-3 font-semibold">Ajouter un module Santé</h2>
+                <ModuleSanteForm formationId={formation.id} niveau={formation.niveau} />
+                <p className="mt-3 text-xs text-ink-muted">
+                  Chaque module peut contenir plusieurs matières. Configurez son poids de contrôle continu, son examen de synthèse et son seuil de validation.
+                </p>
+              </div>
+            )}
             <div className="rounded-lg border border-border bg-surface-200 p-5">
               <h2 className="mb-3 font-semibold">Ajouter une matière</h2>
-              <SubjectForm formationId={formation.id} lmd={lmd} enseignants={enseignants} ues={optionsUE} />
+              <SubjectForm
+                formationId={formation.id}
+                lmd={lmd}
+                sante={sante}
+                modulesSante={modulesSante}
+                enseignants={enseignants}
+                ues={optionsUE}
+              />
               <p className="mt-3 text-xs text-ink-muted">Sans coefficient saisi, une matière compte pour 1.</p>
             </div>
           </aside>

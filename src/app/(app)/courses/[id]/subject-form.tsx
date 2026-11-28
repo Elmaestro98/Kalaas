@@ -16,6 +16,7 @@ export type ValeursMatiere = {
   credits: string;
   semestre: string;
   ueId: string;
+  moduleSanteId: string;
   enseignantHabituelId: string;
 };
 
@@ -24,6 +25,8 @@ type SubjectFormProps = {
   lmd: boolean;
   enseignants: { id: string; nom: string }[];
   ues: { id: string; libelle: string }[];
+  sante: boolean;
+  modulesSante: { id: string; libelle: string }[];
   valeurs?: ValeursMatiere;
 };
 
@@ -40,6 +43,7 @@ const VIDE: ValeursMatiere = {
   credits: "",
   semestre: "",
   ueId: "",
+  moduleSanteId: "",
   enseignantHabituelId: "",
 };
 
@@ -78,7 +82,15 @@ function Champ({
   );
 }
 
-export default function SubjectForm({ formationId, lmd, enseignants, ues, valeurs = VIDE }: SubjectFormProps) {
+export default function SubjectForm({
+  formationId,
+  lmd,
+  sante,
+  modulesSante,
+  enseignants,
+  ues,
+  valeurs = VIDE,
+}: SubjectFormProps) {
   const [etat, envoyer, enCours] = useActionState(enregistrerMatiere, etatInitial);
   const edition = Boolean(valeurs.id);
 
@@ -116,6 +128,20 @@ export default function SubjectForm({ formationId, lmd, enseignants, ues, valeur
             </select>
           </label>
         </>
+      )}
+
+      {sante && (
+        <label className="block space-y-1">
+          <span className="text-xs font-medium">Module Santé</span>
+          <select name="moduleSanteId" defaultValue={valeurs.moduleSanteId} className={`${classeChamp()} h-10`}>
+            <option value="">Aucun module</option>
+            {modulesSante.map((module) => (
+              <option key={module.id} value={module.id}>
+                {module.libelle}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
 
       <label className="block space-y-1">

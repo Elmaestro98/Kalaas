@@ -25,6 +25,7 @@ const schemaMatiere = z.object({
   credits: entierFacultatif(60, "60 crédits maximum."),
   semestre: entierFacultatif(12, "Semestre invalide."),
   ueId: z.string().optional(),
+  moduleSanteId: z.string().optional(),
   enseignantHabituelId: z.string(),
 });
 
@@ -49,6 +50,9 @@ export async function enregistrerMatiere(etat: EtatMatiere, formData: FormData):
   if (d.ueId && !(await db.uniteEnseignement.findFirst({ where: { id: d.ueId, formationId: formation.id } }))) {
     return echec("Unité d'enseignement introuvable.");
   }
+  if (d.moduleSanteId && !(await db.moduleSante.findFirst({ where: { id: d.moduleSanteId, formationId: formation.id } }))) {
+    return echec("Module Santé introuvable.");
+  }
   if (d.enseignantHabituelId && !(await db.enseignant.findFirst({ where: { id: d.enseignantHabituelId } }))) {
     return echec("Professeur introuvable.");
   }
@@ -66,6 +70,7 @@ export async function enregistrerMatiere(etat: EtatMatiere, formData: FormData):
     credits: d.credits ?? null,
     semestre: d.semestre ?? null,
     ueId: d.ueId || null,
+    moduleSanteId: d.moduleSanteId || null,
     enseignantHabituelId: d.enseignantHabituelId || null,
   };
 
@@ -151,6 +156,72 @@ export async function creerMatiereRapide(donnees: {
   });
   revalidatePath(`/courses/${formation.id}`);
   return { erreur: null, matiere: { id: creee.id, intitule: creee.intitule } };
+}
+
+// ─── Modules Santé ────────────────────────────────
+
+const schemaModuleSante = z.object({
+  id: z.string().optional(),
+  formationId: z.string().min(1),
+  code: z.string().trim().max(20, "20 caractères maximum."),
+  intitule: z.string().trim().min(2, "Indiquez l'intitulé du module.").max(80, "80 caractères maximum."),
+  niveau: entierFacultatif(12, "Niveau Santé invalide."),
+  poidsContinu: z.coerce.number().int().min(0).max(100),
+  poidsSynthese: z.coerce.number().int().min(0).max(100),
+  seuilValidation: z.coerce.number().int().min(1).max(20),
+  credits: entierFacultatif(60, "60 crédits maximum."),
+});
+
+export type EtatModuleSante = { erreur: string | null; succes: number };
+
+export async function enregistrerModuleSante(etat: EtatModuleSante, formData: FormData): Promise<EtatModuleSante> {
+  const { institut, db } = await exigerRole("DIRECTEUR");
+  const echec = (erreur: string): EtatModuleSante => ({ erreur, succes: etat.succes });
+  const resultat = schemaModuleSante.safeParse(Object.fromEntries(formData));
+  if (!resultat.success) return echec(resultat.error.issues[0].message);
+
+  const d = resultat.data;
+  if (d.poidsContinu + d.poidsSynthese !== 100) {
+    return echec("Le contrôle continu et l'examen de synthèse doivent totaliser 100 %.");
+  }
+  const formation = await db.formation.findFirst({ where: { id: d.formationId, cycle: "SANTE" } });
+  if (!formation) return echec("Formation Santé introuvable.");
+
+  const donnees = {
+    code: d.code || null,
+    intitule: d.intitule,
+    niveau: d.niveau ?? formation.niveau,
+    poidsContinu: d.poidsContinu,
+    poidsSynthese: d.poidsSynthese,
+    seuilValidation: d.seuilValidation,
+    credits: d.credits ?? null,
+  };
+
+  try {
+    if (d.id) {
+      const module = await db.moduleSante.findFirst({ where: { id: d.id, formationId: formation.id } });
+      if (!module) return echec("Module introuvable.");
+      await db.moduleSante.update({ where: { id: module.id }, data: donnees });
+    } else {
+      const dernier = await db.moduleSante.findFirst({
+        where: { formationId: formation.id },
+        orderBy: { ordre: "desc" },
+        select: { ordre: true },
+      });
+      await db.moduleSante.create({
+        data: { institutId: institut.id, formationId: formation.id, ordre: (dernier?.ordre ?? 0) + 1, ...donnees },
+      });
+    }
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      return echec("Cette formation Santé possède déjà un module avec cet intitulé.");
+    }
+    return echec("L'enregistrement du module a échoué.");
+  }
+
+  revalidatePath(`/courses/${formation.id}`);
+  await flash("Module Santé enregistré.");
+  return { erreur: null, succes: etat.succes + 1 };
 }
 
 // ─── Unités d'enseignement (UE) ────────────────────
