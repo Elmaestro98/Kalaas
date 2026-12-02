@@ -4,13 +4,15 @@ import { exigerRole } from "@/lib/tenant";
 import { dateDuJour } from "@/lib/echeancier";
 import ImportWizard from "./import-wizard";
 import SessionImport from "./session-import";
+import FormationImport from "./formation-import";
 
 export default async function ImportPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
   const { db, membre } = await exigerRole("DIRECTEUR", "CAISSIER");
   const directeur = membre.role === "DIRECTEUR";
   const aujourdhui = dateDuJour();
-  // Onglet « Sessions » : réservé à la direction (seule à pouvoir ouvrir des sessions)
-  const ongletSessions = directeur && (await searchParams).type === "sessions";
+  // Onglets « Formations » et « Sessions » : réservés à la direction (seule à pouvoir les créer)
+  const type = (await searchParams).type;
+  const onglet = directeur && (type === "formations" || type === "sessions") ? type : "apprenants";
 
   // La direction voit aussi les classes terminées, pour reprendre l'historique d'une année passée
   const sessions = await db.session.findMany({
@@ -49,7 +51,11 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
         Apprenants
       </Link>
       <h1 className="mt-3 text-2xl font-semibold lg:text-3xl">
-        {ongletSessions ? "Importer des sessions" : "Importer des apprenants"}
+        {onglet === "formations"
+          ? "Importer des formations"
+          : onglet === "sessions"
+            ? "Importer des sessions"
+            : "Importer des apprenants"}
       </h1>
       <p className="mt-1 mb-6 text-sm text-ink-muted">
         Reprenez vos listes Excel existantes : Kalaas vérifie chaque ligne avant d&apos;enregistrer quoi que ce soit.
@@ -58,8 +64,9 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
       {directeur && (
         <nav aria-label="Que voulez-vous importer ?" className="mb-6 flex gap-2 border-b border-border">
           {[
-            { href: "/students/import", label: "Apprenants", actif: !ongletSessions },
-            { href: "/students/import?type=sessions", label: "Sessions", actif: ongletSessions },
+            { href: "/students/import?type=formations", label: "1. Formations", actif: onglet === "formations" },
+            { href: "/students/import?type=sessions", label: "2. Sessions", actif: onglet === "sessions" },
+            { href: "/students/import", label: "3. Apprenants", actif: onglet === "apprenants" },
           ].map((o) => (
             <Link
               key={o.href}
@@ -75,7 +82,13 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
         </nav>
       )}
 
-      {ongletSessions ? <SessionImport /> : <ImportWizard classes={classes} />}
+      {onglet === "formations" ? (
+        <FormationImport />
+      ) : onglet === "sessions" ? (
+        <SessionImport />
+      ) : (
+        <ImportWizard classes={classes} />
+      )}
     </div>
   );
 }

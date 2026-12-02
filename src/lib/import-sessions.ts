@@ -1,13 +1,13 @@
-import { lireDateNaissance, lireTableau, normaliserEntete } from "@/lib/import-apprenants";
+import { lireDateNaissance, normaliserEntete } from "@/lib/import-apprenants";
+import { lireFichierColonnes, type LigneColonnes, type Prefixes } from "@/lib/import-colonnes";
 
 // ─── Import de sessions (classes, promotions, cohortes) depuis un fichier Excel ou CSV ───
 // Une ligne = une session à ouvrir dans une formation qui existe déjà dans Kalaas.
 
 export type ChampSession = "formation" | "nom" | "annee" | "dateDebut" | "dateFin" | "capacite" | "horaires";
 
-// En-têtes reconnus (comparés sans accents, espaces ni majuscules). On compare le DÉBUT de l'en-tête :
-// « Début (le plus fréquent) » est reconnu comme « Début ».
-const PREFIXES: [ChampSession, string[]][] = [
+// En-têtes reconnus par leur début, sans accents ni majuscules (voir import-colonnes)
+const PREFIXES: Prefixes<ChampSession> = [
   ["formation", ["formation", "intituledelaformation", "filiere", "programme"]],
   ["nom", ["nomdelasession", "nomdelaclasse", "nomdelapromotion", "session", "classe", "promotion", "cohorte", "nom"]],
   ["annee", ["anneeacademique", "anneescolaire", "annee"]],
@@ -16,15 +16,6 @@ const PREFIXES: [ChampSession, string[]][] = [
   ["capacite", ["capacite", "places", "nombredeplaces", "effectifmax"]],
   ["horaires", ["horaires", "horaire"]],
 ];
-
-function champDeLEntete(entete: string): ChampSession | null {
-  const cle = normaliserEntete(entete);
-  if (!cle) return null;
-  for (const [champ, prefixes] of PREFIXES) {
-    if (prefixes.some((p) => cle.startsWith(p))) return champ;
-  }
-  return null;
-}
 
 export const LIBELLES_CHAMPS_SESSION: Record<ChampSession, string> = {
   formation: "Formation",
@@ -36,37 +27,10 @@ export const LIBELLES_CHAMPS_SESSION: Record<ChampSession, string> = {
   horaires: "Horaires",
 };
 
-export type LigneSessionBrute = { numero: number; valeurs: Partial<Record<ChampSession, string>> };
+export type LigneSessionBrute = LigneColonnes<ChampSession>;
 
-export async function lireFichierSessions(
-  contenu: ArrayBuffer,
-  nomFichier: string,
-): Promise<{ lignes: LigneSessionBrute[]; colonnes: ChampSession[] }> {
-  const tableau = await lireTableau(contenu, nomFichier);
-  // Ligne d'en-têtes = la première qui contient au moins 3 colonnes reconnues
-  const index = tableau.findIndex((l) => l.cellules.filter((c) => champDeLEntete(c)).length >= 3);
-  if (index === -1) return { lignes: [], colonnes: [] };
-
-  // Si deux colonnes donnent le même champ, on garde la première
-  const correspondance: (ChampSession | null)[] = [];
-  const vus = new Set<ChampSession>();
-  for (const entete of tableau[index].cellules) {
-    const champ = champDeLEntete(entete);
-    correspondance.push(champ && !vus.has(champ) ? champ : null);
-    if (champ) vus.add(champ);
-  }
-
-  const lignes = tableau
-    .slice(index + 1)
-    .filter((l) => l.cellules.some((c) => c !== ""))
-    .map((l) => {
-      const valeurs: LigneSessionBrute["valeurs"] = {};
-      correspondance.forEach((champ, i) => {
-        if (champ && l.cellules[i]) valeurs[champ] = l.cellules[i].trim();
-      });
-      return { numero: l.numero, valeurs };
-    });
-  return { lignes, colonnes: [...vus] };
+export function lireFichierSessions(contenu: ArrayBuffer, nomFichier: string) {
+  return lireFichierColonnes(contenu, nomFichier, PREFIXES);
 }
 
 // Comparaison tolérante des intitulés : accents, majuscules, tirets et apostrophes ignorés
