@@ -80,7 +80,11 @@ export default async function PaymentPage({ params, searchParams }: PaymentPageP
         ? `La scolarité de ${apprenant.prenom} est entièrement réglée. Merci !`
         : "Votre formation est entièrement réglée. Merci !",
   ].join("\n");
-  const lienPartage = `${lienWhatsApp(apprenant.telephone)}?text=${encodeURIComponent(messageWhatsApp)}`;
+  // Sans numéro de l'apprenant, le reçu part au tuteur ; sans aucun numéro, pas de bouton WhatsApp
+  const numeroPartage = apprenant.telephone ?? apprenant.tuteurTelephone;
+  const lienPartage = numeroPartage
+    ? `${lienWhatsApp(numeroPartage)}?text=${encodeURIComponent(messageWhatsApp)}`
+    : null;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -117,7 +121,7 @@ export default async function PaymentPage({ params, searchParams }: PaymentPageP
           <Download size={18} aria-hidden="true" />
           PDF
         </a>
-        {!annule && (
+        {!annule && lienPartage && (
           <a
             href={lienPartage}
             target="_blank"

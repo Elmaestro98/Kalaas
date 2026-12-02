@@ -18,6 +18,10 @@ import {
 const TAILLE_MAX = 900 * 1024; // sous la limite de 1 Mo des actions serveur
 const LIGNES_MAX = 1000;
 
+// Clé « même personne » quand il n'y a ni téléphone ni matricule pour la reconnaître
+const cleNom = (l: LigneImport) =>
+  `nom:${`${l.prenom} ${l.nom}`.toLowerCase().replace(/\s+/g, " ").trim()}|${l.dateNaissance ?? ""}`;
+
 // ─── Étape 1 : analyser le fichier (aperçu, rien n'est enregistré) ───
 
 export type EtatAnalyse = {
@@ -68,7 +72,11 @@ export async function analyserFichier(_etat: EtatAnalyse, formData: FormData): P
   const existants = new Set(
     (
       await db.apprenant.findMany({
-        where: { telephone: { in: lignes.filter((l) => l.statut === "OK").map((l) => l.telephone) } },
+        where: {
+          telephone: {
+            in: lignes.filter((l) => l.statut === "OK" && l.telephone).map((l) => l.telephone as string),
+          },
+        },
         select: { telephone: true },
       })
     ).map((a) => a.telephone),
@@ -92,14 +100,19 @@ export async function analyserFichier(_etat: EtatAnalyse, formData: FormData): P
     } else if (l.matricule && matriculesVus.has(l.matricule)) {
       l.statut = "DOUBLON";
       l.message = `matricule ${l.matricule} en double dans le fichier`;
-    } else if (existants.has(l.telephone)) {
+    } else if (l.telephone && existants.has(l.telephone)) {
       l.statut = "DOUBLON";
       l.message = "déjà dans Kalaas (même téléphone)";
-    } else if (vus.has(l.telephone)) {
+    } else if (l.telephone && vus.has(l.telephone)) {
       l.statut = "DOUBLON";
       l.message = "en double dans le fichier";
+    } else if (!l.telephone && !l.matricule && vus.has(cleNom(l))) {
+      // Sans téléphone ni matricule, seul le nom (et la date de naissance) permet de repérer un doublon
+      l.statut = "DOUBLON";
+      l.message = "en double dans le fichier (même nom)";
     }
-    vus.add(l.telephone);
+    if (l.telephone) vus.add(l.telephone);
+    if (!l.telephone && !l.matricule) vus.add(cleNom(l));
     if (l.matricule) matriculesVus.add(l.matricule);
   }
 
@@ -193,7 +206,8 @@ export async function importerApprenants(donnees: {
   for (const l of lignes) {
     try {
       // Doublon apparu entre l'aperçu et la confirmation ?
-      if (await db.apprenant.findFirst({ where: { telephone: l.telephone }, select: { id: true } })) {
+      // (sans téléphone, pas de recherche : « telephone: null » trouverait tous les apprenants sans numéro)
+      if (l.telephone && (await db.apprenant.findFirst({ where: { telephone: l.telephone }, select: { id: true } }))) {
         echecs.push({ numero: l.numero, nom: `${l.prenom} ${l.nom}`, raison: "déjà dans Kalaas (même téléphone)" });
         continue;
       }

@@ -51,7 +51,7 @@ export async function GET() {
     ["Colonne", "Comment la remplir"],
     ["Matricule", "Facultatif. Le numéro que vous utilisez déjà (ancien logiciel, carte étudiant) est conservé. Laissé vide : Kalaas en attribue un."],
     ["Prénom, Nom", "Obligatoires. Une seule colonne « Nom complet » est aussi acceptée."],
-    ["Téléphone", "Obligatoire : numéro WhatsApp sénégalais (77 123 45 67). Sert à repérer les doublons."],
+    ["Téléphone", "Conseillé : numéro WhatsApp sénégalais (77 123 45 67), pour les reçus et les relances. Absent ou invalide : l'apprenant est importé sans numéro, à compléter ensuite."],
     ["Date de naissance", "Format JJ/MM/AAAA (ex. 12/03/2003). Facultatif."],
     ["Sexe", "F ou M. Facultatif."],
     ["Déjà payé", "Montant déjà versé AVANT Kalaas (en FCFA). Réparti sur les plus anciennes échéances. Facultatif."],

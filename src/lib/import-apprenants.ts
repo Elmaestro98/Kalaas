@@ -196,7 +196,7 @@ export type LigneImport = {
   matricule: string | null; // repris du fichier ; sinon Kalaas en attribue un à l'import
   prenom: string;
   nom: string;
-  telephone: string; // normalisé +221 …
+  telephone: string | null; // normalisé +221 … ; facultatif (absent ou invalide → importé sans numéro)
   email: string | null;
   dateNaissance: string | null; // AAAA-MM-JJ
   lieuNaissance: string | null;
@@ -251,23 +251,27 @@ export function verifierLigne(brute: LigneBrute, numero: number): LigneImport {
 
   const telephone = brute.telephone ? normaliserTelephone(brute.telephone) : null;
   const tuteurTelephone = brute.tuteurTelephone ? normaliserTelephone(brute.tuteurTelephone) : null;
-  const email = brute.email?.trim().toLowerCase() || null;
+  const emailLu = brute.email?.trim().toLowerCase() || null;
+  const email = emailLu && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLu) ? emailLu : null;
 
+  // Seuls le prénom et le nom sont obligatoires. Un téléphone ou un e-mail absent ou invalide
+  // n'empêche pas l'import : l'apprenant est créé sans, et on le complète plus tard (fiche → Modifier).
   const erreurs: string[] = [];
+  const remarques: string[] = [];
   const matricule = lireMatricule(brute.matricule);
   if (matricule && matricule.length > MATRICULE_MAX) erreurs.push(`matricule trop long (${MATRICULE_MAX} caractères maximum)`);
   if (!prenom) erreurs.push("prénom manquant");
   if (!nom) erreurs.push("nom manquant");
-  if (!brute.telephone) erreurs.push("téléphone manquant");
-  else if (!telephone) erreurs.push(`téléphone invalide (${brute.telephone})`);
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) erreurs.push("e-mail invalide");
+  if (!brute.telephone) remarques.push("sans téléphone");
+  else if (!telephone) remarques.push(`téléphone « ${brute.telephone} » invalide : importé sans numéro`);
+  if (emailLu && !email) remarques.push(`e-mail « ${emailLu} » invalide : ignoré`);
 
   return {
     numero,
     matricule,
     prenom: prenom.slice(0, 60),
     nom: nom.slice(0, 60),
-    telephone: telephone ?? brute.telephone ?? "",
+    telephone,
     email,
     dateNaissance: lireDateNaissance(brute.dateNaissance),
     lieuNaissance: brute.lieuNaissance?.slice(0, 80) || null,
@@ -277,7 +281,7 @@ export function verifierLigne(brute: LigneBrute, numero: number): LigneImport {
     tuteurTelephone,
     dejaPaye: lireMontant(brute.dejaPaye),
     statut: erreurs.length ? "ERREUR" : "OK",
-    message: erreurs.length ? erreurs.join(", ") : null,
+    message: erreurs.length ? erreurs.join(", ") : remarques.join(" · ") || null,
   };
 }
 

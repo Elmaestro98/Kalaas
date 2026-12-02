@@ -62,7 +62,7 @@ export default async function UnpaidPage({ searchParams }: UnpaidPageProps) {
   const affiches = dossiers.filter((d) => {
     if (tranche !== "TOUS" && trancheDeRetard(d.joursMax) !== tranche) return false;
     if (!recherche) return true;
-    const texte = `${d.apprenant.prenom} ${d.apprenant.nom} ${d.apprenant.matricule ?? ""} ${d.apprenant.telephone}`;
+    const texte = `${d.apprenant.prenom} ${d.apprenant.nom} ${d.apprenant.matricule ?? ""} ${d.apprenant.telephone ?? ""}`;
     return texte.toLowerCase().includes(recherche);
   });
 
@@ -212,7 +212,7 @@ export default async function UnpaidPage({ searchParams }: UnpaidPageProps) {
                       </div>
                       <p className="truncate text-xs text-ink-muted">
                         {d.apprenant.matricule && <span className="font-mono">{d.apprenant.matricule} · </span>}
-                        {d.apprenant.telephone} · {d.formation}
+                        {d.apprenant.telephone ?? "sans téléphone"} · {d.formation}
                       </p>
                       <p className="mt-1 text-xs text-ink-muted">
                         {d.echeances.map((e) => `${e.libelle} (${formatDate(e.dateLimite)})`).join(" · ")}
@@ -229,14 +229,25 @@ export default async function UnpaidPage({ searchParams }: UnpaidPageProps) {
                     </p>
 
                     <div className="flex shrink-0 flex-wrap gap-2">
-                      <RelanceButton
-                        href={lienWa(d.apprenant.telephone, message)}
-                        label="WhatsApp"
-                        apprenantId={d.apprenant.id}
-                        declencheur="MANUELLE"
-                        echeanceIds={ids}
-                        message={message}
-                      />
+                      {d.apprenant.telephone ? (
+                        <RelanceButton
+                          href={lienWa(d.apprenant.telephone, message)}
+                          label="WhatsApp"
+                          apprenantId={d.apprenant.id}
+                          declencheur="MANUELLE"
+                          echeanceIds={ids}
+                          message={message}
+                        />
+                      ) : (
+                        !d.apprenant.tuteurTelephone && (
+                          <Link
+                            href={`/students/${d.apprenant.id}/edit`}
+                            className="flex h-10 items-center rounded-md border border-border px-3 text-sm font-medium text-ink-muted hover:bg-surface-100"
+                          >
+                            Ajouter un numéro
+                          </Link>
+                        )
+                      )}
                       {d.apprenant.tuteurTelephone && d.apprenant.tuteurTelephone !== d.apprenant.telephone && (
                         <RelanceButton
                           href={lienWa(d.apprenant.tuteurTelephone, message)}
@@ -298,14 +309,24 @@ export default async function UnpaidPage({ searchParams }: UnpaidPageProps) {
                             </p>
                           </div>
                           <span className="font-semibold tabular-nums">{formatFcfa(r.echeance.reste)}</span>
-                          <RelanceButton
-                            href={lienWa(r.apprenant.telephone, message)}
-                            label="Envoyer"
-                            apprenantId={r.apprenant.id}
-                            declencheur={r.declencheur}
-                            echeanceIds={[r.echeance.id]}
-                            message={message}
-                          />
+                          {/* Sans numéro de l'apprenant, la relance part au tuteur s'il en a un */}
+                          {r.apprenant.telephone || r.apprenant.tuteurTelephone ? (
+                            <RelanceButton
+                              href={lienWa((r.apprenant.telephone ?? r.apprenant.tuteurTelephone)!, message)}
+                              label="Envoyer"
+                              apprenantId={r.apprenant.id}
+                              declencheur={r.declencheur}
+                              echeanceIds={[r.echeance.id]}
+                              message={message}
+                            />
+                          ) : (
+                            <Link
+                              href={`/students/${r.apprenant.id}/edit`}
+                              className="text-sm font-medium text-ink-muted underline hover:text-ink"
+                            >
+                              Ajouter un numéro
+                            </Link>
+                          )}
                         </li>
                       );
                     })}

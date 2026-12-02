@@ -28,7 +28,8 @@ const schemaApprenant = z
     tuteurTelephone: z.string().trim(),
   })
   .superRefine((d, ctx) => {
-    if (normaliserTelephone(d.telephone) === null) {
+    // Téléphone facultatif (apprenant repris sans numéro) ; s'il est saisi, il doit être valide
+    if (d.telephone && normaliserTelephone(d.telephone) === null) {
       ctx.addIssue({ code: "custom", path: ["telephone"], message: MSG_TELEPHONE });
     }
     if (d.tuteurTelephone && normaliserTelephone(d.tuteurTelephone) === null) {
@@ -80,7 +81,7 @@ export async function modifierApprenant(
   const donnees = {
     prenom: d.prenom,
     nom: d.nom,
-    telephone: normaliserTelephone(d.telephone)!,
+    telephone: d.telephone ? normaliserTelephone(d.telephone) : null,
     email: vide(d.email),
     dateNaissance: d.dateNaissance ? new Date(d.dateNaissance) : null,
     lieuNaissance: vide(d.lieuNaissance),

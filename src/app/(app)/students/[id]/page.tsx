@@ -194,7 +194,7 @@ export default async function StudentPage({ params }: StudentPageProps) {
           </div>
           <p className="mt-1 text-sm text-ink-muted">
             {apprenant.matricule && <span className="font-mono font-medium text-ink">{apprenant.matricule} · </span>}
-            {apprenant.telephone}
+            {apprenant.telephone ?? "Sans téléphone"}
             {apprenant.inscriptions[0] && <> · {apprenant.inscriptions[0].session.formation.intitule}</>}
           </p>
         </div>
@@ -208,15 +208,17 @@ export default async function StudentPage({ params }: StudentPageProps) {
               Modifier
             </Link>
           )}
-          <a
-            href={lienWhatsApp(apprenant.telephone)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex h-11 items-center gap-2 rounded-md border border-border px-4 font-medium text-ink hover:bg-surface-100"
-          >
-            <MessageCircle size={18} aria-hidden="true" />
-            WhatsApp
-          </a>
+          {apprenant.telephone && (
+            <a
+              href={lienWhatsApp(apprenant.telephone)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex h-11 items-center gap-2 rounded-md border border-border px-4 font-medium text-ink hover:bg-surface-100"
+            >
+              <MessageCircle size={18} aria-hidden="true" />
+              WhatsApp
+            </a>
+          )}
           <Link
             href={`/enrollments/new?apprenant=${apprenant.id}`}
             className="flex h-11 items-center gap-2 rounded-md border border-border px-4 font-medium text-ink hover:bg-surface-100"
@@ -394,7 +396,7 @@ export default async function StudentPage({ params }: StudentPageProps) {
             </div>
             <div className="flex justify-between gap-3">
               <dt className="text-ink-muted">Téléphone</dt>
-              <dd className="font-medium">{apprenant.telephone}</dd>
+              <dd className="font-medium">{apprenant.telephone ?? "—"}</dd>
             </div>
             {apprenant.email && (
               <div className="flex justify-between gap-3">

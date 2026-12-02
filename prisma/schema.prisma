@@ -590,7 +590,7 @@ model Apprenant {
   matricule        String?
   prenom           String
   nom              String
-  telephone        String
+  telephone        String? // facultatif (ex. reprise de données sans numéro) ; sert aux relances WhatsApp et aux doublons
   email            String?
   dateNaissance    DateTime? @db.Date
   lieuNaissance    String?

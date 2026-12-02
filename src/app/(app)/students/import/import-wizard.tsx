@@ -111,7 +111,7 @@ function Assistant({ classes, onRecommencer }: { classes: OptionClasse[]; onReco
           <div>
             <h2 className="font-semibold">1. Votre fichier</h2>
             <p className="mt-1 text-sm text-ink-muted">
-              Excel (.xlsx) ou CSV. Colonnes obligatoires : prénom, nom, téléphone.
+              Excel (.xlsx) ou CSV. Colonnes obligatoires : prénom et nom. Le téléphone est conseillé (relances WhatsApp).
             </p>
           </div>
           {/* Téléchargement d'un fichier .xlsx (pas une page) : un simple lien avec « download » */}
@@ -240,7 +240,7 @@ function Assistant({ classes, onRecommencer }: { classes: OptionClasse[]; onReco
                       )}
                       {l.tuteurNom && <span className="block text-xs text-ink-muted">Tuteur : {l.tuteurNom}</span>}
                     </td>
-                    <td className="px-3 py-2 tabular-nums">{l.telephone}</td>
+                    <td className="px-3 py-2 tabular-nums">{l.telephone ?? "—"}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{l.dejaPaye ? formatFcfa(l.dejaPaye) : "—"}</td>
                     <td className="px-3 py-2">
                       <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STYLE_STATUT[l.statut]}`}>

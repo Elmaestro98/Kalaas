@@ -54,7 +54,7 @@ export default async function EditStudentPage({ params }: EditStudentPageProps) 
             id: apprenant.id,
             prenom: apprenant.prenom,
             nom: apprenant.nom,
-            telephone: apprenant.telephone,
+            telephone: apprenant.telephone ?? "",
             email: apprenant.email ?? "",
             dateNaissance: apprenant.dateNaissance ? apprenant.dateNaissance.toISOString().slice(0, 10) : "",
             lieuNaissance: apprenant.lieuNaissance ?? "",

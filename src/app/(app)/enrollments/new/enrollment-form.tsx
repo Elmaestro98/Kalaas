@@ -33,7 +33,7 @@ export type ApprenantExistant = {
   id: string;
   nom: string;
   matricule: string | null;
-  telephone: string;
+  telephone: string | null;
   parcours: string | null;
 };
 
@@ -167,7 +167,7 @@ export default function EnrollmentForm({
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{apprenant.nom}</p>
                   <p className="text-sm text-ink-muted">
-                    {apprenant.matricule ?? "Matricule attribué à l'enregistrement"} · {apprenant.telephone}
+                    {apprenant.matricule ?? "Matricule attribué à l'enregistrement"} · {apprenant.telephone ?? "sans téléphone"}
                   </p>
                   {apprenant.parcours && (
                     <p className="mt-1 text-xs text-ink-muted">Dernière inscription : {apprenant.parcours}</p>

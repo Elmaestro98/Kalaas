@@ -10,7 +10,7 @@ export type Recu = {
   mode: ModePaiementSaisie;
   reference: string | null;
   caissier: string | null;
-  apprenant: { prenom: string; nom: string; telephone: string; matricule: string | null };
+  apprenant: { prenom: string; nom: string; telephone: string | null; matricule: string | null };
   formation: { intitule: string; session: string } | null;
   lignes: { libelle: string; dateLimite: Date; montant: number; partiel: boolean }[];
   situation: ResumeFinancier;

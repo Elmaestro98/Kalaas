@@ -83,9 +83,8 @@ export default function StudentEditForm({ apprenant: a, parentContact }: Student
           {Texte({
             champ: "telephone",
             label: parentContact ? "Téléphone de contact (parent)" : "Téléphone WhatsApp",
-            required: true,
             type: "tel",
-            hint: "Reçus et relances sont envoyés à ce numéro",
+            hint: "Facultatif. Reçus et relances sont envoyés à ce numéro",
           })}
           {Texte({ champ: "email", label: "E-mail", type: "email", maxLength: 120 })}
         </div>

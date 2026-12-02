@@ -18,7 +18,7 @@ type ApprenantRelance = {
   prenom: string;
   nom: string;
   matricule: string | null;
-  telephone: string;
+  telephone: string | null; // facultatif
   tuteurNom: string | null;
   tuteurTelephone: string | null;
 };
