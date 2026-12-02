@@ -66,6 +66,7 @@ export default async function NewEnrollmentPage({ searchParams }: NewEnrollmentP
     const apprenants = recherche
       ? await db.apprenant.findMany({
           where: {
+            archiveLe: null,
             OR: [
               { nom: { contains: recherche, mode: "insensitive" } },
               { prenom: { contains: recherche, mode: "insensitive" } },
@@ -158,7 +159,7 @@ export default async function NewEnrollmentPage({ searchParams }: NewEnrollmentP
 
   // ─── Sessions ouvertes ───
   const sessions = await db.session.findMany({
-    where: { dateFin: { gte: dateDuJour() }, formation: { active: true } },
+    where: { dateFin: { gte: dateDuJour() }, archiveLe: null, formation: { active: true } },
     orderBy: [{ dateDebut: "asc" }],
     include: {
       formation: {

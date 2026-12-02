@@ -5,10 +5,17 @@ import { dateDuJour } from "@/lib/echeancier";
 import ImportWizard from "./import-wizard";
 
 export default async function ImportPage() {
-  const { db } = await exigerRole("DIRECTEUR", "CAISSIER");
+  const { db, membre } = await exigerRole("DIRECTEUR", "CAISSIER");
+  const directeur = membre.role === "DIRECTEUR";
+  const aujourdhui = dateDuJour();
 
+  // La direction voit aussi les classes terminées, pour reprendre l'historique d'une année passée
   const sessions = await db.session.findMany({
-    where: { dateFin: { gte: dateDuJour() }, formation: { active: true } },
+    where: {
+      archiveLe: null,
+      formation: { active: true },
+      ...(directeur ? {} : { dateFin: { gte: aujourdhui } }),
+    },
     orderBy: { dateDebut: "asc" },
     include: {
       formation: { select: { intitule: true } },
@@ -16,11 +23,18 @@ export default async function ImportPage() {
     },
   });
 
-  const classes = sessions.map((s) => ({
-    id: s.id,
-    label: `${s.formation.intitule} · ${s.nom}`,
-    groupe: s.anneeAcademique ? `Année ${s.anneeAcademique.libelle}` : "Formations courtes",
-  }));
+  const classes = sessions.map((s) => {
+    const historique = s.dateFin < aujourdhui;
+    const groupe = s.anneeAcademique ? `Année ${s.anneeAcademique.libelle}` : "Formations courtes";
+    return {
+      id: s.id,
+      label: `${s.formation.intitule} · ${s.nom}`,
+      groupe: historique ? `${groupe} · terminées (historique)` : groupe,
+      historique,
+    };
+  });
+  // Classes en cours d'abord, historique ensuite
+  classes.sort((a, b) => Number(a.historique) - Number(b.historique));
 
   return (
     <div className="mx-auto max-w-5xl">

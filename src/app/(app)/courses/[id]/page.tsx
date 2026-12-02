@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Plus } from "lucide-react";
+import { ArrowLeft, Pencil, Plus } from "lucide-react";
 import type { Enseignant, Matiere } from "@prisma/client";
 import { exigerRole } from "@/lib/tenant";
 import { formatFcfa } from "@/lib/format";
 import { CYCLES, aDesNiveaux, codeNiveau, estLmd, estSante, estScolaire } from "@/lib/lmd";
 import { nomEnseignant } from "@/lib/enseignants";
 import Badge from "@/components/ui/badge";
-import { basculerMatiere, basculerUE } from "../subject-actions";
+import { basculerMatiere, basculerUE, restaurerModuleSante, supprimerModuleSante } from "../subject-actions";
+import ConfirmAction from "@/components/ui/confirm-action";
 import SubjectForm from "./subject-form";
 import UEForm from "./ue-form";
 import ModuleSanteForm from "./module-sante-form";
@@ -180,6 +181,13 @@ export default async function CoursePage({ params }: CoursePageProps) {
           </p>
         </div>
         <Link
+          href={`/courses/${formation.id}/edit`}
+          className="flex h-11 items-center gap-2 rounded-md border border-border bg-surface-200 px-4 font-medium text-ink hover:bg-surface-100"
+        >
+          <Pencil size={18} aria-hidden="true" />
+          Modifier
+        </Link>
+        <Link
           href={`/courses/sessions/new?formation=${formation.id}`}
           className="flex h-11 items-center gap-2 rounded-md border border-border bg-surface-200 px-4 font-medium text-ink hover:bg-surface-100"
         >
@@ -205,6 +213,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
                 : sante
                   ? "Commencez par créer les modules Santé, puis rattachez leurs matières dans le formulaire « Ajouter une matière »."
                 : "Aucune matière. Ajoutez le programme : chaque matière a un coefficient, utilisé pour la moyenne générale."}
+            </p>
           ) : sante ? (
             <>
               {formation.modulesSante.filter((module) => module.active).map((module) => {
@@ -219,6 +228,22 @@ export default async function CoursePage({ params }: CoursePageProps) {
                       <p className="text-xs text-ink-muted">
                         Niveau {module.niveau ?? formation.niveau ?? 1} · Contrôle continu {module.poidsContinu} % · Synthèse {module.poidsSynthese} % · seuil {module.seuilValidation}/20
                       </p>
+                      {estDirecteur && (
+                        <div className="w-full">
+                          <ConfirmAction
+                            action={supprimerModuleSante}
+                            champs={{ id: module.id }}
+                            label={matieresModule.length > 0 ? "Archiver le module" : "Supprimer le module"}
+                            message={
+                              matieresModule.length > 0
+                                ? `Archiver « ${module.intitule} » ? Ses ${matieresModule.length} matière(s) passeront dans « Matières sans module » pour être rattachées ailleurs ; aucune note n'est effacée.`
+                                : `Supprimer définitivement le module « ${module.intitule} » ?`
+                            }
+                            labelConfirmer={matieresModule.length > 0 ? "Oui, archiver" : "Oui, supprimer"}
+                            taille="petite"
+                          />
+                        </div>
+                      )}
                     </div>
                     {matieresModule.length > 0 ? (
                       <ul className="divide-y divide-border">
@@ -232,20 +257,42 @@ export default async function CoursePage({ params }: CoursePageProps) {
                   </section>
                 );
               })}
-              {actives.filter((m) => !m.moduleSanteId || !formation.modulesSante.some((module) => module.id === m.moduleSanteId)).length > 0 && (
+              {actives.filter((m) => !m.moduleSanteId || !formation.modulesSante.some((module) => module.active && module.id === m.moduleSanteId)).length > 0 && (
                 <div className="border-b border-border">
                   <p className="bg-warning-soft px-5 py-2 text-xs font-semibold text-warning">Matières sans module Santé</p>
                   <ul className="divide-y divide-border">
                     {actives
-                      .filter((m) => !m.moduleSanteId || !formation.modulesSante.some((module) => module.id === m.moduleSanteId))
+                      .filter((m) => !m.moduleSanteId || !formation.modulesSante.some((module) => module.active && module.id === m.moduleSanteId))
                       .map((m) => (
                         <LigneMatiere key={m.id} m={m} {...propsLigne} />
                       ))}
                   </ul>
                 </div>
               )}
+              {estDirecteur && formation.modulesSante.some((module) => !module.active) && (
+                <div className="border-b border-border px-5 py-3">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Modules archivés</p>
+                  <ul className="mt-2 space-y-2">
+                    {formation.modulesSante
+                      .filter((module) => !module.active)
+                      .map((module) => (
+                        <li key={module.id} className="flex flex-wrap items-center gap-3 text-sm">
+                          <span className="min-w-40 flex-1 text-ink-muted">{module.intitule}</span>
+                          <ConfirmAction
+                            action={restaurerModuleSante}
+                            champs={{ id: module.id }}
+                            label="Restaurer"
+                            message={`Restaurer le module « ${module.intitule} » ?`}
+                            labelConfirmer="Oui, restaurer"
+                            ton="neutre"
+                            taille="petite"
+                          />
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              )}
             </>
-            </p>
           ) : !lmd ? (
             <ul className="divide-y divide-border">
               {actives.map((m) => (

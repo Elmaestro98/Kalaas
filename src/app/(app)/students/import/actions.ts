@@ -1,5 +1,6 @@
 "use server";
 
+import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { flash } from "@/lib/flash";
 import { exigerRole } from "@/lib/tenant";
@@ -72,10 +73,26 @@ export async function analyserFichier(_etat: EtatAnalyse, formData: FormData): P
       })
     ).map((a) => a.telephone),
   );
+  // Matricules repris du fichier : déjà utilisés dans Kalaas, ou présents deux fois dans le fichier
+  const matriculesExistants = new Set(
+    (
+      await db.apprenant.findMany({
+        where: { matricule: { in: lignes.map((l) => l.matricule).filter((m): m is string => Boolean(m)) } },
+        select: { matricule: true },
+      })
+    ).map((a) => a.matricule),
+  );
+  const matriculesVus = new Set<string>();
   const vus = new Set<string>();
   for (const l of lignes) {
     if (l.statut !== "OK") continue;
-    if (existants.has(l.telephone)) {
+    if (l.matricule && matriculesExistants.has(l.matricule)) {
+      l.statut = "DOUBLON";
+      l.message = `matricule ${l.matricule} déjà utilisé dans Kalaas`;
+    } else if (l.matricule && matriculesVus.has(l.matricule)) {
+      l.statut = "DOUBLON";
+      l.message = `matricule ${l.matricule} en double dans le fichier`;
+    } else if (existants.has(l.telephone)) {
       l.statut = "DOUBLON";
       l.message = "déjà dans Kalaas (même téléphone)";
     } else if (vus.has(l.telephone)) {
@@ -83,6 +100,7 @@ export async function analyserFichier(_etat: EtatAnalyse, formData: FormData): P
       l.message = "en double dans le fichier";
     }
     vus.add(l.telephone);
+    if (l.matricule) matriculesVus.add(l.matricule);
   }
 
   return {
@@ -115,6 +133,7 @@ export async function importerApprenants(donnees: {
     .map((l) =>
       verifierLigne(
         {
+          matricule: l.matricule ? String(l.matricule) : undefined,
           prenom: String(l.prenom ?? ""),
           nom: String(l.nom ?? ""),
           telephone: String(l.telephone ?? ""),
@@ -140,7 +159,7 @@ export async function importerApprenants(donnees: {
   const aujourdhui = dateDuJour();
   const session = donnees.sessionId
     ? await db.session.findFirst({
-        where: { id: donnees.sessionId },
+        where: { id: donnees.sessionId, archiveLe: null },
         include: {
           formation: true,
           anneeAcademique: true,
@@ -151,10 +170,13 @@ export async function importerApprenants(donnees: {
   if (donnees.sessionId && !session) {
     return { erreur: "Classe introuvable.", importes: 0, echecs: [] };
   }
-  if (session && session.dateFin < aujourdhui) {
-    return { erreur: "Cette classe est terminée.", importes: 0, echecs: [] };
+  // Classe terminée = reprise d'historique (année passée) : réservée à la direction.
+  // Les inscriptions sont enregistrées « terminées », datées du début de la classe ; leurs impayés restent dus.
+  const historique = Boolean(session && session.dateFin < aujourdhui);
+  if (historique && membre.role !== "DIRECTEUR") {
+    return { erreur: "Seule la direction peut reprendre l'historique d'une classe terminée.", importes: 0, echecs: [] };
   }
-  if (session?.capacite && session._count.inscriptions + lignes.length > session.capacite) {
+  if (!historique && session?.capacite && session._count.inscriptions + lignes.length > session.capacite) {
     const libres = Math.max(0, session.capacite - session._count.inscriptions);
     return {
       erreur: `La classe n'a que ${libres} place${libres > 1 ? "s" : ""} libre${libres > 1 ? "s" : ""} pour ${lignes.length} apprenants. Augmentez la capacité ou choisissez une autre classe.`,
@@ -175,12 +197,17 @@ export async function importerApprenants(donnees: {
         echecs.push({ numero: l.numero, nom: `${l.prenom} ${l.nom}`, raison: "déjà dans Kalaas (même téléphone)" });
         continue;
       }
+      if (l.matricule && (await db.apprenant.findFirst({ where: { matricule: l.matricule }, select: { id: true } }))) {
+        echecs.push({ numero: l.numero, nom: `${l.prenom} ${l.nom}`, raison: `matricule ${l.matricule} déjà utilisé` });
+        continue;
+      }
 
       await db.$transaction(async (tx) => {
         const apprenant = await tx.apprenant.create({
           data: {
             institutId: institut.id,
-            matricule: await prochainMatricule(tx, institut, anneeEntree),
+            // Matricule du fichier conservé (reprise d'un ancien logiciel), sinon numérotation Kalaas
+            matricule: l.matricule ?? (await prochainMatricule(tx, institut, anneeEntree)),
             prenom: l.prenom,
             nom: l.nom,
             telephone: l.telephone,
@@ -197,7 +224,15 @@ export async function importerApprenants(donnees: {
         if (!session) return;
 
         const inscription = await tx.inscription.create({
-          data: { institutId: institut.id, apprenantId: apprenant.id, sessionId: session.id, type: "NOUVELLE" },
+          data: {
+            institutId: institut.id,
+            apprenantId: apprenant.id,
+            sessionId: session.id,
+            type: "NOUVELLE",
+            ...(historique
+              ? { date: session.dateDebut, statut: "TERMINEE" as const, dateSortie: session.dateFin }
+              : {}),
+          },
         });
 
         const echeances = genererEcheances({
@@ -205,7 +240,8 @@ export async function importerApprenants(donnees: {
           prixTotal: session.formation.prixTotal,
           nbMensualites: session.formation.nbMensualites,
           remise: calculerRemise(session.formation.prixTotal, null, 0),
-          dateInscription: aujourdhui,
+          // Historique : l'échéancier suit le calendrier réel de la classe, pas la date de l'import
+          dateInscription: historique ? session.dateDebut : aujourdhui,
           debutSession: session.dateDebut,
         });
 
@@ -240,14 +276,19 @@ export async function importerApprenants(donnees: {
               action: "REPRISE_SOLDE_IMPORT",
               entite: "Inscription",
               entiteId: inscription.id,
-              apres: { apprenant: `${l.prenom} ${l.nom}`, dejaPaye: reprise, totalDu },
+              apres: { apprenant: `${l.prenom} ${l.nom}`, dejaPaye: reprise, totalDu, historique },
             },
           });
         }
       });
       importes += 1;
-    } catch {
-      echecs.push({ numero: l.numero, nom: `${l.prenom} ${l.nom}`, raison: "erreur lors de l'enregistrement" });
+    } catch (e) {
+      // Contrainte unique (établissement, matricule) : un autre import a pu utiliser ce matricule entre-temps
+      const raison =
+        e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002"
+          ? `matricule ${l.matricule ?? ""} déjà utilisé`.trim()
+          : "erreur lors de l'enregistrement";
+      echecs.push({ numero: l.numero, nom: `${l.prenom} ${l.nom}`, raison });
     }
   }
 
@@ -258,13 +299,17 @@ export async function importerApprenants(donnees: {
       action: "IMPORT_APPRENANTS",
       entite: "Apprenant",
       entiteId: session?.id ?? "sans-classe",
-      apres: { importes, echecs: echecs.length, classe: session?.nom ?? null },
+      apres: { importes, echecs: echecs.length, classe: session?.nom ?? null, historique },
     },
   });
 
   revalidatePath("/students");
   revalidatePath("/enrollments");
-  if (importes > 0) await flash(`${importes} apprenant${importes > 1 ? "s" : ""} importé${importes > 1 ? "s" : ""}.`);
+  if (importes > 0) {
+    await flash(
+      `${importes} apprenant${importes > 1 ? "s" : ""} importé${importes > 1 ? "s" : ""}${historique ? " dans l'historique (inscriptions terminées)" : ""}.`,
+    );
+  }
   revalidatePath("/courses");
   return { erreur: null, importes, echecs };
 }

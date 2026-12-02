@@ -12,7 +12,7 @@ import {
 import { formatFcfa } from "@/lib/format";
 import { classeChamp } from "@/components/ui/field";
 
-type OptionClasse = { id: string; label: string; groupe: string };
+type OptionClasse = { id: string; label: string; groupe: string; historique: boolean };
 
 const etatInitial: EtatAnalyse = {
   erreur: null,
@@ -42,6 +42,8 @@ function Assistant({ classes, onRecommencer }: { classes: OptionClasse[]; onReco
   const [resultat, setResultat] = useState<ResultatImport | null>(null);
   const [enImport, demarrer] = useTransition();
   const [filtre, setFiltre] = useState<"TOUS" | "OK" | "ERREUR" | "DOUBLON">("TOUS");
+  const [choix, setChoix] = useState(analyse.sessionId);
+  const classeChoisie = classes.find((c) => c.id === choix);
 
   const prets = analyse.lignes.filter((l) => l.statut === "OK");
   const nbErreurs = analyse.lignes.filter((l) => l.statut === "ERREUR").length;
@@ -63,7 +65,13 @@ function Assistant({ classes, onRecommencer }: { classes: OptionClasse[]; onReco
           <CheckCircle2 size={24} aria-hidden="true" />
           {resultat.importes} apprenant{resultat.importes > 1 ? "s" : ""} importé{resultat.importes > 1 ? "s" : ""}
         </p>
-        {classe && <p className="mt-1 text-sm text-ink-muted">Inscrits dans {classe.label}, avec leur échéancier.</p>}
+        {classe && (
+          <p className="mt-1 text-sm text-ink-muted">
+            {classe.historique
+              ? `Ajoutés à l'historique de ${classe.label} (inscriptions terminées, échéancier de l'époque).`
+              : `Inscrits dans ${classe.label}, avec leur échéancier.`}
+          </p>
+        )}
         {resultat.echecs.length > 0 && (
           <div className="mt-4 rounded-md bg-warning-soft p-4 text-sm">
             <p className="font-semibold text-warning">{resultat.echecs.length} ligne(s) non importée(s)</p>
@@ -128,7 +136,13 @@ function Assistant({ classes, onRecommencer }: { classes: OptionClasse[]; onReco
           <label htmlFor="sessionId" className="text-sm font-medium">
             Inscrire dans une classe (facultatif)
           </label>
-          <select id="sessionId" name="sessionId" defaultValue={analyse.sessionId} className={classeChamp()}>
+          <select
+            id="sessionId"
+            name="sessionId"
+            value={choix}
+            onChange={(e) => setChoix(e.target.value)}
+            className={classeChamp()}
+          >
             <option value="">Non : créer seulement les fiches apprenants</option>
             {[...new Set(classes.map((c) => c.groupe))].map((g) => (
               <optgroup key={g} label={g}>
@@ -146,6 +160,12 @@ function Assistant({ classes, onRecommencer }: { classes: OptionClasse[]; onReco
             Avec une classe, chaque apprenant est inscrit et son échéancier est créé ; la colonne « Déjà payé »
             est alors déduite des premières échéances.
           </p>
+          {classeChoisie?.historique && (
+            <p className="rounded-sm bg-warning-soft px-3 py-2 text-xs text-warning">
+              Classe terminée : reprise d&apos;historique. Les apprenants seront inscrits avec le statut « terminé »,
+              l&apos;échéancier suivra les dates de la classe et les montants non réglés resteront dus.
+            </p>
+          )}
         </div>
 
         {analyse.erreur && (
@@ -215,6 +235,9 @@ function Assistant({ classes, onRecommencer }: { classes: OptionClasse[]; onReco
                       <span className="font-medium">
                         {l.prenom} {l.nom}
                       </span>
+                      {l.matricule && (
+                        <span className="block font-mono text-xs text-ink-muted">Matricule : {l.matricule}</span>
+                      )}
                       {l.tuteurNom && <span className="block text-xs text-ink-muted">Tuteur : {l.tuteurNom}</span>}
                     </td>
                     <td className="px-3 py-2 tabular-nums">{l.telephone}</td>
@@ -246,7 +269,7 @@ function Assistant({ classes, onRecommencer }: { classes: OptionClasse[]; onReco
             >
               {enImport
                 ? "Import en cours…"
-                : `Importer ${prets.length} apprenant${prets.length > 1 ? "s" : ""}${classe ? " et les inscrire" : ""}`}
+                : `Importer ${prets.length} apprenant${prets.length > 1 ? "s" : ""}${classe ? (classe.historique ? " dans l'historique" : " et les inscrire") : ""}`}
             </button>
             {(nbErreurs > 0 || nbDoublons > 0) && (
               <p className="text-sm text-ink-muted">

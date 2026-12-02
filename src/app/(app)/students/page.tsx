@@ -14,7 +14,7 @@ import StudentAvatar from "@/components/student-avatar";
 import PortalCodesPanel from "./portal-codes-panel";
 
 type StudentsPageProps = {
-  searchParams: Promise<{ q?: string; statut?: string }>;
+  searchParams: Promise<{ q?: string; statut?: string; archives?: string }>;
 };
 
 const ONGLETS: { valeur: StatutFinancier | "TOUS"; label: string }[] = [
@@ -27,22 +27,27 @@ const ONGLETS: { valeur: StatutFinancier | "TOUS"; label: string }[] = [
 export default async function StudentsPage({ searchParams }: StudentsPageProps) {
   const { institut, membre, db } = await exigerRole("DIRECTEUR", "CAISSIER");
   const mots = vocabulaire(institut.typeEtablissement);
-  const { q = "", statut = "TOUS" } = await searchParams;
+  const { q = "", statut = "TOUS", archives: archivesParam } = await searchParams;
+  // « ?archives=1 » : affiche les fiches archivées au lieu des fiches actives
+  const archives = archivesParam === "1";
   const recherche = q.trim();
   const maintenant = new Date();
 
-  const [apprenants, nbCodesEligibles] = await Promise.all([
+  const [apprenants, nbCodesEligibles, nbArchives] = await Promise.all([
     db.apprenant.findMany({
-      where: recherche
-        ? {
-            OR: [
-              { nom: { contains: recherche, mode: "insensitive" } },
-              { prenom: { contains: recherche, mode: "insensitive" } },
-              { matricule: { contains: recherche, mode: "insensitive" } },
-              { telephone: { contains: recherche } },
-            ],
-          }
-        : undefined,
+      where: {
+        archiveLe: archives ? { not: null } : null,
+        ...(recherche
+          ? {
+              OR: [
+                { nom: { contains: recherche, mode: "insensitive" as const } },
+                { prenom: { contains: recherche, mode: "insensitive" as const } },
+                { matricule: { contains: recherche, mode: "insensitive" as const } },
+                { telephone: { contains: recherche } },
+              ],
+            }
+          : {}),
+      },
       orderBy: [{ nom: "asc" }, { prenom: "asc" }],
       take: 200,
       include: {
@@ -80,6 +85,7 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
           },
         })
       : Promise.resolve(0),
+    db.apprenant.count({ where: { archiveLe: { not: null } } }),
   ]);
 
   const lignes = apprenants.map((a) => {
@@ -117,6 +123,7 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
     const params = new URLSearchParams();
     if (recherche) params.set("q", recherche);
     if (valeur !== "TOUS") params.set("statut", valeur);
+    if (archives) params.set("archives", "1");
     const texte = params.toString();
     return texte ? `/students?${texte}` : "/students";
   }
@@ -125,7 +132,10 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
     <div className="mx-auto max-w-6xl">
       <div className="flex flex-wrap items-end gap-4">
         <div className="min-w-56 flex-1">
-          <h1 className="text-2xl font-semibold lg:text-3xl">{mots.Apprenants}</h1>
+          <h1 className="text-2xl font-semibold lg:text-3xl">
+            {mots.Apprenants}
+            {archives && <span className="text-ink-muted"> · archivés</span>}
+          </h1>
           <p className="mt-1 text-sm text-ink-muted">
             {compteurs.TOUS} {compteurs.TOUS > 1 ? mots.apprenants : mots.apprenant}
             {totalDu > 0 && (
@@ -133,6 +143,23 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
                 {" "}· Recouvrement <b className="text-ink">{tauxRecouvrement} %</b> · Reste dû{" "}
                 <b className="text-ink">{formatFcfa(totalDu - totalPaye)}</b>
               </>
+            )}
+            {archives ? (
+              <>
+                {" "}·{" "}
+                <Link href="/students" className="font-semibold">
+                  Revenir aux fiches actives
+                </Link>
+              </>
+            ) : (
+              nbArchives > 0 && (
+                <>
+                  {" "}·{" "}
+                  <Link href="/students?archives=1" className="font-semibold">
+                    Voir les archivés ({nbArchives})
+                  </Link>
+                </>
+              )
             )}
           </p>
         </div>

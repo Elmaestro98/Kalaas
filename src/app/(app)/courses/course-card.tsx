@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Download } from "lucide-react";
+import { Download, Pencil } from "lucide-react";
 import { formatNombre } from "@/lib/format";
 import { repartirMontant } from "@/lib/echeancier";
 import { CYCLES, aDesNiveaux, codeNiveau, estSante, estScolaire, type Cycle } from "@/lib/lmd";
@@ -44,6 +44,14 @@ export default function CourseCard({
               {intitule}
             </Link>
           </h2>
+          <Link
+            href={`/courses/${id}/edit`}
+            aria-label={`Modifier ${intitule}`}
+            title="Modifier"
+            className="ml-auto inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-surface-100 hover:text-ink"
+          >
+            <Pencil size={16} aria-hidden="true" />
+          </Link>
           {aDesNiveaux(cycle) ? (
             <Badge ton={CYCLES[cycle].ton}>{codeNiveau(cycle, niveau)}</Badge>
           ) : (

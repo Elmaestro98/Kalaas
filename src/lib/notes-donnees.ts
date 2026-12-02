@@ -52,6 +52,7 @@ export async function classesPourNotes(db: DbInstitut, membre: Membre) {
   return db.session.findMany({
     where: {
       dateFin: { gte: new Date(dateDuJour().getTime() - 60 * 86_400_000) }, // + 2 mois pour finir de noter
+      archiveLe: null,
       ...(fiche
         ? { OR: [{ affectations: { some: { enseignantId: fiche.id } } }, { creneaux: { some: { enseignantId: fiche.id } } }] }
         : {}),

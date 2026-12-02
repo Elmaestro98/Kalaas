@@ -110,6 +110,7 @@ export default async function NewPaymentPage({ searchParams }: NewPaymentPagePro
   const apprenants = await db.apprenant.findMany({
     where: recherche
       ? {
+          archiveLe: null,
           OR: [
             { nom: { contains: recherche, mode: "insensitive" } },
             { prenom: { contains: recherche, mode: "insensitive" } },

@@ -1,20 +1,25 @@
 import Link from "next/link";
-import { BookOpen, Plus } from "lucide-react";
+import { Archive, BookOpen, Plus, RotateCcw } from "lucide-react";
 import { exigerRole } from "@/lib/tenant";
 import { CYCLES, ORDRE_CYCLES } from "@/lib/lmd";
 import CourseCard from "./course-card";
 import SessionsList, { type LigneSession } from "./sessions-list";
+import ConfirmAction from "@/components/ui/confirm-action";
+import { formatDate } from "@/lib/format";
+import { restaurerFormation } from "./actions";
+import { restaurerSession } from "./sessions/actions";
 
 export default async function CoursesPage() {
   const { db } = await exigerRole("DIRECTEUR");
 
-  const [formations, sessions] = await Promise.all([
+  const [formations, sessions, formationsArchivees, sessionsArchivees] = await Promise.all([
     db.formation.findMany({
       where: { active: true },
       orderBy: [{ filiere: "asc" }, { niveau: "asc" }, { intitule: "asc" }],
       include: { _count: { select: { sessions: true, matieres: { where: { active: true } } } } },
     }),
     db.session.findMany({
+      where: { archiveLe: null },
       orderBy: { dateDebut: "desc" },
       include: {
         formation: { select: { intitule: true } },
@@ -23,11 +28,22 @@ export default async function CoursesPage() {
         _count: { select: { inscriptions: { where: { statut: "ACTIVE" } } } },
       },
     }),
+    db.formation.findMany({
+      where: { active: false },
+      orderBy: { intitule: "asc" },
+      select: { id: true, intitule: true, updatedAt: true },
+    }),
+    db.session.findMany({
+      where: { archiveLe: { not: null } },
+      orderBy: { archiveLe: "desc" },
+      select: { id: true, nom: true, archiveLe: true, formation: { select: { intitule: true } } },
+    }),
   ]);
 
   const lignesSessions: LigneSession[] = sessions.map((s) => ({
     id: s.id,
     exportHref: `/courses/sessions/${encodeURIComponent(s.id)}/students/export`,
+    editHref: `/courses/sessions/${encodeURIComponent(s.id)}/edit`,
     nom: s.nom,
     formation: s.formation.intitule,
     annee: s.anneeAcademique?.libelle ?? null,
@@ -131,6 +147,62 @@ export default async function CoursesPage() {
           <h2 className="mb-4 text-lg font-semibold">Sessions</h2>
           <SessionsList sessions={lignesSessions} />
         </section>
+      )}
+
+      {(formationsArchivees.length > 0 || sessionsArchivees.length > 0) && (
+        <details className="mt-10 rounded-lg border border-border bg-surface-200 p-5">
+          <summary className="flex cursor-pointer items-center gap-2 font-semibold">
+            <Archive size={18} aria-hidden="true" />
+            Archives · {formationsArchivees.length + sessionsArchivees.length}
+          </summary>
+          <p className="mt-2 text-sm text-ink-muted">
+            Éléments masqués parce qu&apos;ils ont un historique. Rien n&apos;a été effacé : vous pouvez les restaurer.
+          </p>
+          <ul className="mt-4 divide-y divide-border">
+            {formationsArchivees.map((f) => (
+              <li key={f.id} className="flex flex-wrap items-center gap-3 py-3">
+                <div className="min-w-48 flex-1">
+                  <p className="font-medium">
+                    <Link href={`/courses/${f.id}`} className="text-ink hover:underline">
+                      {f.intitule}
+                    </Link>
+                  </p>
+                  <p className="text-xs text-ink-muted">Formation · archivée le {formatDate(f.updatedAt)}</p>
+                </div>
+                <ConfirmAction
+                  action={restaurerFormation}
+                  champs={{ id: f.id }}
+                  label="Restaurer"
+                  icone={<RotateCcw size={16} aria-hidden="true" />}
+                  message={`Restaurer « ${f.intitule} » dans le catalogue ?`}
+                  labelConfirmer="Oui, restaurer"
+                  ton="neutre"
+                  taille="petite"
+                />
+              </li>
+            ))}
+            {sessionsArchivees.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-center gap-3 py-3">
+                <div className="min-w-48 flex-1">
+                  <p className="font-medium">{s.nom}</p>
+                  <p className="text-xs text-ink-muted">
+                    Session · {s.formation.intitule} · archivée le {formatDate(s.archiveLe!)}
+                  </p>
+                </div>
+                <ConfirmAction
+                  action={restaurerSession}
+                  champs={{ id: s.id }}
+                  label="Restaurer"
+                  icone={<RotateCcw size={16} aria-hidden="true" />}
+                  message={`Restaurer « ${s.nom} » ?`}
+                  labelConfirmer="Oui, restaurer"
+                  ton="neutre"
+                  taille="petite"
+                />
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   );

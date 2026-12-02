@@ -348,13 +348,14 @@ model Membre {
 
 // Année académique LMD (ex. 2026-2027, d'octobre à juillet)
 model AnneeAcademique {
-  id         String   @id @default(cuid())
+  id         String    @id @default(cuid())
   institutId String
   libelle    String
-  dateDebut  DateTime @db.Date
-  dateFin    DateTime @db.Date
-  enCours    Boolean  @default(false)
-  createdAt  DateTime @default(now())
+  dateDebut  DateTime  @db.Date
+  dateFin    DateTime  @db.Date
+  enCours    Boolean   @default(false)
+  archiveLe  DateTime? // archivée : masquée des listes, restaurable
+  createdAt  DateTime  @default(now())
 
   institut Institut          @relation(fields: [institutId], references: [id])
   sessions Session[]
@@ -406,18 +407,19 @@ model Formation {
 }
 
 model Session {
-  id                String   @id @default(cuid())
+  id                String    @id @default(cuid())
   institutId        String
   formationId       String
   formateurId       String?
   anneeAcademiqueId String?
   nom               String
-  dateDebut         DateTime @db.Date
-  dateFin           DateTime @db.Date
+  dateDebut         DateTime  @db.Date
+  dateFin           DateTime  @db.Date
   horaires          String?
   capacite          Int?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  archiveLe         DateTime? // archivée : masquée des listes, restaurable
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   institut        Institut             @relation(fields: [institutId], references: [id])
   formation       Formation            @relation(fields: [formationId], references: [id])
@@ -597,6 +599,7 @@ model Apprenant {
   tuteurNom        String?
   tuteurTelephone  String?
   photoStoragePath String?
+  archiveLe        DateTime? // archivé : masqué des listes, restaurable
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 

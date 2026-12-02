@@ -4,6 +4,8 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { flash } from "@/lib/flash";
 import { exigerRole } from "@/lib/tenant";
+import { tracer } from "@/lib/audit";
+import type { EtatAction } from "@/lib/etat-action";
 import { prisma } from "@/lib/prisma";
 import { clerkClient } from "@clerk/nextjs/server";
 import { normaliserTelephone } from "@/lib/telephone";
@@ -261,7 +263,7 @@ export async function definirAnneeEnCours(formData: FormData): Promise<void> {
   const { db } = await exigerRole("DIRECTEUR");
   const id = String(formData.get("id") ?? "");
 
-  const annee = await db.anneeAcademique.findFirst({ where: { id } });
+  const annee = await db.anneeAcademique.findFirst({ where: { id, archiveLe: null } });
   if (!annee) {
     return;
   }
@@ -501,5 +503,130 @@ export async function enregistrerDatesPeriodes(_etat: EtatDatesPeriodes, formDat
   await flash(`Dates des périodes de ${annee.libelle} enregistrées.`);
   revalidatePath("/settings");
   revalidatePath("/grades", "layout");
+  return { erreur: null };
+}
+
+// ─── Années académiques : modification, archivage, suppression ───
+
+export async function modifierAnneeAcademique(
+  anneeId: string,
+  _etat: EtatAnnee,
+  formData: FormData,
+): Promise<EtatAnnee> {
+  const { institut, membre, db } = await exigerRole("DIRECTEUR");
+  const annee = await db.anneeAcademique.findFirst({ where: { id: anneeId } });
+  if (!annee) {
+    return { erreurs: {}, erreurGenerale: "Année introuvable.", succes: false };
+  }
+
+  const resultat = schemaAnnee.safeParse(Object.fromEntries(formData));
+  if (!resultat.success) {
+    const { fieldErrors } = z.flattenError(resultat.error);
+    const erreurs: EtatAnnee["erreurs"] = {};
+    for (const [champ, messages] of Object.entries(fieldErrors)) {
+      if (messages?.[0]) {
+        erreurs[champ as ChampAnnee] = messages[0];
+      }
+    }
+    return { erreurs, erreurGenerale: null, succes: false };
+  }
+  const d = resultat.data;
+
+  const doublon = await db.anneeAcademique.findFirst({ where: { libelle: d.libelle, id: { not: annee.id } } });
+  if (doublon) {
+    return { erreurs: { libelle: "Cette année existe déjà." }, erreurGenerale: null, succes: false };
+  }
+
+  // Les sessions gardent leurs propres dates : modifier l'année ne les déplace pas
+  try {
+    await db.$transaction(async (tx) => {
+      await tx.anneeAcademique.update({
+        where: { id: annee.id },
+        data: { libelle: d.libelle, dateDebut: new Date(d.dateDebut), dateFin: new Date(d.dateFin) },
+      });
+      await tracer(tx, {
+        institutId: institut.id,
+        auteurId: membre.utilisateurId,
+        action: "ANNEE_MODIFIEE",
+        entite: "AnneeAcademique",
+        entiteId: annee.id,
+        avant: {
+          libelle: annee.libelle,
+          dateDebut: annee.dateDebut.toISOString().slice(0, 10),
+          dateFin: annee.dateFin.toISOString().slice(0, 10),
+        },
+        apres: { libelle: d.libelle, dateDebut: d.dateDebut, dateFin: d.dateFin },
+      });
+    });
+  } catch {
+    return { erreurs: {}, erreurGenerale: "L'enregistrement a échoué. Réessayez.", succes: false };
+  }
+
+  await flash("Année modifiée.");
+  revalidatePath("/settings");
+  return { erreurs: {}, erreurGenerale: null, succes: true };
+}
+
+// Supprimée si aucune session n'y est rattachée, sinon archivée. Jamais l'année « en cours ».
+export async function supprimerAnneeAcademique(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
+  const { institut, membre, db } = await exigerRole("DIRECTEUR");
+  const annee = await db.anneeAcademique.findFirst({
+    where: { id: String(formData.get("id") ?? ""), archiveLe: null },
+    include: { _count: { select: { sessions: true } } },
+  });
+  if (!annee) {
+    return { erreur: "Année introuvable." };
+  }
+  if (annee.enCours) {
+    return { erreur: "C'est l'année en cours : définissez d'abord une autre année comme année en cours." };
+  }
+
+  const historique = annee._count.sessions > 0;
+  try {
+    await db.$transaction(async (tx) => {
+      if (historique) {
+        await tx.anneeAcademique.update({ where: { id: annee.id }, data: { archiveLe: new Date() } });
+      } else {
+        await tx.periodeScolaire.deleteMany({ where: { anneeAcademiqueId: annee.id } });
+        await tx.anneeAcademique.delete({ where: { id: annee.id } });
+      }
+      await tracer(tx, {
+        institutId: institut.id,
+        auteurId: membre.utilisateurId,
+        action: historique ? "ANNEE_ARCHIVEE" : "ANNEE_SUPPRIMEE",
+        entite: "AnneeAcademique",
+        entiteId: annee.id,
+        avant: { libelle: annee.libelle, sessions: annee._count.sessions },
+      });
+    });
+  } catch {
+    return { erreur: "L'opération a échoué. Réessayez." };
+  }
+
+  await flash(historique ? `Année ${annee.libelle} archivée.` : `Année ${annee.libelle} supprimée.`);
+  revalidatePath("/settings");
+  return { erreur: null };
+}
+
+export async function restaurerAnneeAcademique(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
+  const { institut, membre, db } = await exigerRole("DIRECTEUR");
+  const annee = await db.anneeAcademique.findFirst({
+    where: { id: String(formData.get("id") ?? ""), archiveLe: { not: null } },
+  });
+  if (!annee) {
+    return { erreur: "Année introuvable." };
+  }
+  await db.$transaction(async (tx) => {
+    await tx.anneeAcademique.update({ where: { id: annee.id }, data: { archiveLe: null } });
+    await tracer(tx, {
+      institutId: institut.id,
+      auteurId: membre.utilisateurId,
+      action: "ANNEE_RESTAUREE",
+      entite: "AnneeAcademique",
+      entiteId: annee.id,
+    });
+  });
+  await flash(`Année ${annee.libelle} restaurée.`);
+  revalidatePath("/settings");
   return { erreur: null };
 }

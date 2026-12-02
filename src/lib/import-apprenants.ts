@@ -7,6 +7,7 @@ import { normaliserTelephone } from "@/lib/telephone";
 // « Téléphone WhatsApp », « TEL », « whatsapp » sont tous reconnus.
 
 type Champ =
+  | "matricule"
   | "prenom"
   | "nom"
   | "nomComplet"
@@ -21,6 +22,21 @@ type Champ =
   | "dejaPaye";
 
 const SYNONYMES: Record<Champ, string[]> = {
+  // Numéro attribué par l'établissement ou par l'ancien logiciel : conservé tel quel s'il est fourni
+  matricule: [
+    "matricule",
+    "matriculedorigine",
+    "matriculeorigine",
+    "numeromatricule",
+    "numerodematricule",
+    "nmatricule",
+    "numeroetudiant",
+    "numerodetudiant",
+    "netudiant",
+    "codeetudiant",
+    "idetudiant",
+    "studentid",
+  ],
   prenom: ["prenom", "prenoms", "firstname"],
   nom: ["nom", "nomdefamille", "lastname"],
   nomComplet: ["nomcomplet", "nometprenom", "prenometnom", "nomprenom", "prenomnom", "apprenant", "etudiant"],
@@ -170,6 +186,7 @@ export async function lireFichierApprenants(contenu: ArrayBuffer, nomFichier: st
 
 export type LigneImport = {
   numero: number; // numéro de ligne dans le fichier (pour l'utilisateur)
+  matricule: string | null; // repris du fichier ; sinon Kalaas en attribue un à l'import
   prenom: string;
   nom: string;
   telephone: string; // normalisé +221 …
@@ -191,6 +208,14 @@ function lireDateNaissance(texte: string | undefined): string | null {
   const fr = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(texte); // 12/03/2003
   if (fr) return `${fr[3]}-${fr[2].padStart(2, "0")}-${fr[1].padStart(2, "0")}`;
   return null;
+}
+
+const MATRICULE_MAX = 40;
+
+// Matricule : espaces superflus retirés, casse conservée (ex. « N2025C1VP/1234 »)
+function lireMatricule(texte: string | undefined): string | null {
+  const m = (texte ?? "").replace(/s+/g, " ").trim();
+  return m || null;
 }
 
 function lireSexe(texte: string | undefined): "F" | "M" | null {
@@ -221,6 +246,8 @@ export function verifierLigne(brute: LigneBrute, numero: number): LigneImport {
   const email = brute.email?.trim().toLowerCase() || null;
 
   const erreurs: string[] = [];
+  const matricule = lireMatricule(brute.matricule);
+  if (matricule && matricule.length > MATRICULE_MAX) erreurs.push(`matricule trop long (${MATRICULE_MAX} caractères maximum)`);
   if (!prenom) erreurs.push("prénom manquant");
   if (!nom) erreurs.push("nom manquant");
   if (!brute.telephone) erreurs.push("téléphone manquant");
@@ -229,6 +256,7 @@ export function verifierLigne(brute: LigneBrute, numero: number): LigneImport {
 
   return {
     numero,
+    matricule,
     prenom: prenom.slice(0, 60),
     nom: nom.slice(0, 60),
     telephone: telephone ?? brute.telephone ?? "",
@@ -246,6 +274,7 @@ export function verifierLigne(brute: LigneBrute, numero: number): LigneImport {
 }
 
 export const LIBELLES_CHAMPS: Record<Champ, string> = {
+  matricule: "Matricule",
   prenom: "Prénom",
   nom: "Nom",
   nomComplet: "Nom complet",

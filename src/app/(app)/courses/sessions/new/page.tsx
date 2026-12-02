@@ -24,7 +24,7 @@ export default async function NewSessionPage({ searchParams }: NewSessionPagePro
       where: { actif: true, role: { in: ["FORMATEUR", "DIRECTEUR"] } },
       include: { utilisateur: { select: { nom: true } } },
     }),
-    db.anneeAcademique.findMany({ orderBy: { dateDebut: "desc" } }),
+    db.anneeAcademique.findMany({ where: { archiveLe: null }, orderBy: { dateDebut: "desc" } }),
   ]);
 
   const annees = anneesBrutes.map((a) => ({

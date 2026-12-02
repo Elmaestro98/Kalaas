@@ -10,6 +10,7 @@ export async function GET() {
 
   const feuille = classeur.addWorksheet("Apprenants");
   feuille.columns = [
+    { header: "Matricule", key: "matricule", width: 18 },
     { header: "Prénom", key: "prenom", width: 18 },
     { header: "Nom", key: "nom", width: 18 },
     { header: "Téléphone", key: "telephone", width: 16 },
@@ -48,6 +49,7 @@ export async function GET() {
   aide.columns = [{ width: 22 }, { width: 80 }];
   [
     ["Colonne", "Comment la remplir"],
+    ["Matricule", "Facultatif. Le numéro que vous utilisez déjà (ancien logiciel, carte étudiant) est conservé. Laissé vide : Kalaas en attribue un."],
     ["Prénom, Nom", "Obligatoires. Une seule colonne « Nom complet » est aussi acceptée."],
     ["Téléphone", "Obligatoire : numéro WhatsApp sénégalais (77 123 45 67). Sert à repérer les doublons."],
     ["Date de naissance", "Format JJ/MM/AAAA (ex. 12/03/2003). Facultatif."],

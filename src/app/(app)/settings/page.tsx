@@ -3,7 +3,9 @@ import { vocabulaire } from "@/lib/etablissement";
 import { formatDate } from "@/lib/format";
 import { prefixeParDefaut } from "@/lib/lmd";
 import Badge from "@/components/ui/badge";
-import { definirAnneeEnCours, desactiverSalle } from "./actions";
+import { definirAnneeEnCours, desactiverSalle, restaurerAnneeAcademique, supprimerAnneeAcademique } from "./actions";
+import AcademicYearEdit from "./academic-year-edit";
+import ConfirmAction from "@/components/ui/confirm-action";
 import AcademicYearForm from "./academic-year-form";
 import PrefixForm from "./prefix-form";
 import ExpenseLimitForm from "./expense-limit-form";
@@ -99,14 +101,27 @@ export default async function SettingsPage() {
         {annees.length > 0 && (
           <ul className="mt-4 divide-y divide-border rounded-md border border-border">
             {annees.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
+              <li key={a.id} className={`flex flex-wrap items-center gap-3 px-4 py-3 text-sm ${a.archiveLe ? "bg-surface-100 text-ink-muted" : ""}`}>
                 <span className="min-w-24 font-semibold">{a.libelle}</span>
                 <span className="flex-1 text-ink-muted">
                   {formatDate(a.dateDebut)} → {formatDate(a.dateFin)} · {a._count.sessions}{" "}
                   {institut.typeEtablissement === "ECOLE" ? "classe" : "session"}
                   {a._count.sessions > 1 ? "s" : ""}
                 </span>
-                {a.enCours ? (
+                {a.archiveLe ? (
+                  <>
+                    <Badge ton="neutral">Archivée</Badge>
+                    <ConfirmAction
+                      action={restaurerAnneeAcademique}
+                      champs={{ id: a.id }}
+                      label="Restaurer"
+                      message={`Restaurer l'année ${a.libelle} ?`}
+                      labelConfirmer="Oui, restaurer"
+                      ton="neutre"
+                      taille="petite"
+                    />
+                  </>
+                ) : a.enCours ? (
                   <Badge ton="success">En cours</Badge>
                 ) : (
                   <form action={definirAnneeEnCours}>
@@ -115,6 +130,32 @@ export default async function SettingsPage() {
                       Définir comme année en cours
                     </button>
                   </form>
+                )}
+                {!a.archiveLe && (
+                  <div className="flex w-full flex-wrap items-start gap-4">
+                    <div className="min-w-48 flex-1">
+                      <AcademicYearEdit
+                        id={a.id}
+                        libelle={a.libelle}
+                        dateDebut={a.dateDebut.toISOString().slice(0, 10)}
+                        dateFin={a.dateFin.toISOString().slice(0, 10)}
+                      />
+                    </div>
+                    {!a.enCours && (
+                      <ConfirmAction
+                        action={supprimerAnneeAcademique}
+                        champs={{ id: a.id }}
+                        label={a._count.sessions > 0 ? "Archiver" : "Supprimer"}
+                        message={
+                          a._count.sessions > 0
+                            ? `Archiver l'année ${a.libelle} ? Elle ne sera plus proposée pour ouvrir des sessions ; ses sessions et leur historique restent intacts.`
+                            : `Supprimer définitivement l'année ${a.libelle} ? Aucune session n'y est rattachée.`
+                        }
+                        labelConfirmer={a._count.sessions > 0 ? "Oui, archiver" : "Oui, supprimer"}
+                        taille="petite"
+                      />
+                    )}
+                  </div>
                 )}
               </li>
             ))}

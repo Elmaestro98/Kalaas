@@ -36,7 +36,7 @@ export default async function TimetablePage({ searchParams }: TimetablePageProps
 
   const [sessions, fiches, salles, maFiche] = await Promise.all([
     db.session.findMany({
-      where: { dateFin: { gte: dateDuJour() } },
+      where: { dateFin: { gte: dateDuJour() }, archiveLe: null },
       orderBy: [{ dateDebut: "asc" }],
       include: {
         formation: { select: { intitule: true } },

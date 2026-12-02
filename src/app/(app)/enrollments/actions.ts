@@ -174,7 +174,7 @@ export async function creerInscription(
 
   // La session doit appartenir à l'établissement (filtre db) et ne pas être terminée
   const session = await db.session.findFirst({
-    where: { id: d.sessionId },
+    where: { id: d.sessionId, archiveLe: null },
     include: { formation: true, anneeAcademique: true },
   });
   if (!session) {

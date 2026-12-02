@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, FileDown, MessageCircle, RefreshCw, Wallet } from "lucide-react";
+import { ArrowLeft, Archive, FileDown, MessageCircle, Pencil, RefreshCw, RotateCcw, Trash2, UserX, Wallet } from "lucide-react";
 import { TYPE_INSCRIPTION } from "@/lib/lmd";
 import { DECLENCHEURS, type Declencheur } from "@/lib/relances";
 import { classeTaux, compter, tauxAssiduite } from "@/lib/presences";
@@ -25,6 +25,8 @@ import StudentAvatar from "@/components/student-avatar";
 import { TYPES_DOCUMENT } from "@/lib/documents";
 import DocumentForm from "./document-form";
 import PortalAccessPanel from "./portal-access-panel";
+import ConfirmAction from "@/components/ui/confirm-action";
+import { declarerAbandon, reactiverInscription, restaurerApprenant, supprimerInscription } from "./student-actions";
 
 type StudentPageProps = {
   params: Promise<{ id: string }>;
@@ -151,6 +153,28 @@ export default async function StudentPage({ params }: StudentPageProps) {
         {mots.Apprenants}
       </Link>
 
+      {apprenant.archiveLe && (
+        <section className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-gold-500/40 bg-gold-100 p-4 text-sm">
+          <Archive size={18} aria-hidden="true" className="text-gold-700" />
+          <p className="min-w-48 flex-1">
+            <b>Fiche archivée</b> le {formatDate(apprenant.archiveLe)} : elle n&apos;apparaît plus dans la liste. Son
+            historique est intact.
+          </p>
+          {membre.role === "DIRECTEUR" && (
+            <ConfirmAction
+              action={restaurerApprenant}
+              champs={{ id: apprenant.id }}
+              label="Restaurer"
+              icone={<RotateCcw size={16} aria-hidden="true" />}
+              message="Restaurer cette fiche dans la liste ?"
+              labelConfirmer="Oui, restaurer"
+              ton="neutre"
+              taille="petite"
+            />
+          )}
+        </section>
+      )}
+
       {/* Identité et actions */}
       <section className="mt-4 flex flex-col gap-4 rounded-lg border border-border bg-surface-200 p-5 lg:flex-row lg:items-center lg:p-6">
         <StudentAvatar
@@ -175,6 +199,15 @@ export default async function StudentPage({ params }: StudentPageProps) {
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
+          {!apprenant.archiveLe && (
+            <Link
+              href={`/students/${apprenant.id}/edit`}
+              className="flex h-11 items-center gap-2 rounded-md border border-border px-4 font-medium text-ink hover:bg-surface-100"
+            >
+              <Pencil size={18} aria-hidden="true" />
+              Modifier
+            </Link>
+          )}
           <a
             href={lienWhatsApp(apprenant.telephone)}
             target="_blank"
@@ -308,6 +341,45 @@ export default async function StudentPage({ params }: StudentPageProps) {
                   );
                 })}
               </ul>
+
+              {membre.role === "DIRECTEUR" && (
+                <div className="flex flex-wrap items-start gap-3 border-t border-border bg-surface-100/50 px-5 py-3">
+                  {inscription.statut === "ACTIVE" && (
+                    <ConfirmAction
+                      action={declarerAbandon}
+                      champs={{ id: inscription.id }}
+                      label="Déclarer l'abandon"
+                      icone={<UserX size={16} aria-hidden="true" />}
+                      message="L'inscription s'arrête aujourd'hui. Les échéances à venir non payées seront annulées ; les paiements déjà reçus et les échéances échues restent sur la fiche."
+                      labelConfirmer="Oui, déclarer l'abandon"
+                      taille="petite"
+                    />
+                  )}
+                  {inscription.statut === "ABANDON" && (
+                    <ConfirmAction
+                      action={reactiverInscription}
+                      champs={{ id: inscription.id }}
+                      label="Réactiver"
+                      icone={<RotateCcw size={16} aria-hidden="true" />}
+                      message="Annuler l'abandon ? L'inscription redevient active et les échéances annulées redeviennent dues."
+                      labelConfirmer="Oui, réactiver"
+                      ton="neutre"
+                      taille="petite"
+                    />
+                  )}
+                  {inscription.echeances.every((e) => e.montantPaye === 0) && inscription._count.notes === 0 && (
+                    <ConfirmAction
+                      action={supprimerInscription}
+                      champs={{ id: inscription.id }}
+                      label="Supprimer l'inscription"
+                      icone={<Trash2 size={16} aria-hidden="true" />}
+                      message="Supprimer cette inscription et son échéancier ? À utiliser seulement pour une inscription faite par erreur. Impossible si elle a déjà un paiement, une relance, un appel ou une note."
+                      labelConfirmer="Oui, supprimer"
+                      taille="petite"
+                    />
+                  )}
+                </div>
+              )}
             </section>
           ))}
         </div>

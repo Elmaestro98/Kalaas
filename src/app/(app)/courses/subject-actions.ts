@@ -5,6 +5,8 @@ import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { flash } from "@/lib/flash";
 import { exigerRole } from "@/lib/tenant";
+import { tracer } from "@/lib/audit";
+import type { EtatAction } from "@/lib/etat-action";
 
 const entierFacultatif = (max: number, message: string) =>
   z.preprocess(
@@ -296,4 +298,60 @@ export async function basculerUE(formData: FormData): Promise<void> {
   await flash(ue.active ? "Unité d'enseignement désactivée." : "Unité d'enseignement réactivée.");
   revalidatePath(`/courses/${ue.formationId}`);
   revalidatePath("/grades");
+}
+
+// Module Santé : supprimé s'il ne contient aucune matière, sinon archivé (ses matières passent « sans module »)
+export async function supprimerModuleSante(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
+  const { institut, membre, db } = await exigerRole("DIRECTEUR");
+  const moduleSante = await db.moduleSante.findFirst({
+    where: { id: String(formData.get("id") ?? ""), active: true },
+    include: { _count: { select: { matieres: true } } },
+  });
+  if (!moduleSante) {
+    return { erreur: "Module introuvable." };
+  }
+  const historique = moduleSante._count.matieres > 0;
+
+  await db.$transaction(async (tx) => {
+    if (historique) {
+      await tx.moduleSante.update({ where: { id: moduleSante.id }, data: { active: false } });
+    } else {
+      await tx.moduleSante.delete({ where: { id: moduleSante.id } });
+    }
+    await tracer(tx, {
+      institutId: institut.id,
+      auteurId: membre.utilisateurId,
+      action: historique ? "MODULE_SANTE_ARCHIVE" : "MODULE_SANTE_SUPPRIME",
+      entite: "ModuleSante",
+      entiteId: moduleSante.id,
+      avant: { intitule: moduleSante.intitule, matieres: moduleSante._count.matieres },
+    });
+  });
+
+  await flash(historique ? "Module archivé : ses matières sont à rattacher à un autre module." : "Module supprimé.");
+  revalidatePath(`/courses/${moduleSante.formationId}`);
+  revalidatePath("/grades");
+  return { erreur: null };
+}
+
+export async function restaurerModuleSante(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
+  const { institut, membre, db } = await exigerRole("DIRECTEUR");
+  const moduleSante = await db.moduleSante.findFirst({ where: { id: String(formData.get("id") ?? ""), active: false } });
+  if (!moduleSante) {
+    return { erreur: "Module introuvable." };
+  }
+  await db.$transaction(async (tx) => {
+    await tx.moduleSante.update({ where: { id: moduleSante.id }, data: { active: true } });
+    await tracer(tx, {
+      institutId: institut.id,
+      auteurId: membre.utilisateurId,
+      action: "MODULE_SANTE_RESTAURE",
+      entite: "ModuleSante",
+      entiteId: moduleSante.id,
+    });
+  });
+  await flash("Module restauré.");
+  revalidatePath(`/courses/${moduleSante.formationId}`);
+  revalidatePath("/grades");
+  return { erreur: null };
 }
