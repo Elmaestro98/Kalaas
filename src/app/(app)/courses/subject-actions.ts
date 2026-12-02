@@ -199,9 +199,9 @@ export async function enregistrerModuleSante(etat: EtatModuleSante, formData: Fo
 
   try {
     if (d.id) {
-      const module = await db.moduleSante.findFirst({ where: { id: d.id, formationId: formation.id } });
-      if (!module) return echec("Module introuvable.");
-      await db.moduleSante.update({ where: { id: module.id }, data: donnees });
+      const moduleSante = await db.moduleSante.findFirst({ where: { id: d.id, formationId: formation.id } });
+      if (!moduleSante) return echec("Module introuvable.");
+      await db.moduleSante.update({ where: { id: moduleSante.id }, data: donnees });
     } else {
       const dernier = await db.moduleSante.findFirst({
         where: { formationId: formation.id },

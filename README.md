@@ -4,7 +4,7 @@
 
 Kalaas est un SaaS multi-tenant pour les **instituts de formation professionnelle** et les **établissements d'enseignement supérieur privés** au Sénégal, qu'ils proposent des formations courtes ou des diplômes du **système LMD (Licence, Master, Doctorat)**. Inscriptions et réinscriptions, échéanciers, encaissements (espèces, Wave, Orange Money, virement), reçus envoyés par WhatsApp et relances des impayés, depuis un navigateur ou un téléphone.
 
-> Statut : MVP en développement — cœur métier, paiements et LMD en place ; relances, reçu PDF et pilotage à venir.
+> Statut : MVP en développement — cœur métier, paiements, reçus PDF, clôture de caisse, relances WhatsApp, LMD, notes, présences, emplois du temps et espace étudiant en place ; exports du tableau de bord, paiement en ligne et relances automatiques à venir.
 > Cahier des charges : [`docs/Kalaas_Cahier_des_charges_MVP.md`](docs/Kalaas_Cahier_des_charges_MVP.md)
 
 ---
@@ -278,7 +278,8 @@ npx prisma migrate dev --name xxx # nouvelle migration
 - [x] **Cœur métier** : formations, sessions, apprenants, inscriptions, échéanciers, remises
 - [x] **LMD** : années académiques, cycles / filières / niveaux, matricule, réinscriptions
 - [x] **Paiements** : encaissements, répartition, reçus numérotés, annulation, journal de caisse
-- [ ] Paiements (reste) : reçu PDF, clôture de caisse, relances wa.me, import Excel
+- [x] **Paiements (suite)** : reçu PDF, clôture de caisse, relances wa.me, import Excel
+- [ ] Paiements (reste) : paiement en ligne par lien Wave, relances automatiques (WhatsApp Cloud API, SMS)
 - [x] **Notes** : UE, coefficients, évaluations pondérées, saisie, résultats par semestre
 - [x] **Documents** : relevé de notes, attestation d'inscription, certificat de scolarité
 - [ ] **Pilotage** : exports du tableau de bord

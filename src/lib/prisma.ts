@@ -23,6 +23,7 @@ const MODELES_INSTITUT = new Set<string>([
   "Affectation",
   "Invitation",
   "Matiere",
+  "ModuleSante",
   "UniteEnseignement",
   "Evaluation",
   "Note",

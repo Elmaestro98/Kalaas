@@ -252,9 +252,9 @@ export default function GuideUtilisationPdf({ logo, dateEdition }: GuideUtilisat
           ))}
         </View>
         <Text style={styles.h2}>Se connecter</Text>
-        <Step number={1} title="Ouvrez la connexion" children="Accédez à Kalaas depuis une adresse HTTPS avec un navigateur récent. Utilisez le bouton « Se connecter »." />
-        <Step number={2} title="Choisissez le compte" children="Connectez-vous avec le compte de l’organisation correspondant à votre établissement." />
-        <Step number={3} title="Vérifiez votre rôle" children="Le menu affiché dépend du rôle attribué : Directeur, Caissier ou Formateur." />
+        <Step number={1} title="Ouvrez la connexion">Accédez à Kalaas depuis une adresse HTTPS avec un navigateur récent. Utilisez le bouton « Se connecter ».</Step>
+        <Step number={2} title="Choisissez le compte">Connectez-vous avec le compte de l’organisation correspondant à votre établissement.</Step>
+        <Step number={3} title="Vérifiez votre rôle">Le menu affiché dépend du rôle attribué : Directeur, Caissier ou Formateur.</Step>
         <View style={styles.warning}>
           <Text style={styles.strong}>Sécurité</Text>
           <Text>Ne partagez jamais votre compte. Pour retirer une personne, utilisez l’équipe puis « retirer l’accès », plutôt que de modifier son mot de passe.</Text>
@@ -312,10 +312,10 @@ export default function GuideUtilisationPdf({ logo, dateEdition }: GuideUtilisat
           ))}
         </View>
         <Text style={styles.h2}>Créer une formation</Text>
-        <Step number={1} title="Choisissez le type" children="Dans Formations → Nouvelle formation, sélectionnez Court, LMD, Santé ou École." />
-        <Step number={2} title="Définissez le programme" children="Saisissez la filière/spécialité, le niveau, le tarif, la durée et les mensualités." />
-        <Step number={3} title="Ajoutez le programme" children="Pour Santé, créez les modules puis rattachez les matières. Pour LMD, créez les UE et leurs matières." />
-        <Step number={4} title="Ouvrez une session" children="Renseignez les dates, la capacité, le formateur responsable et l’année académique." />
+        <Step number={1} title="Choisissez le type">Dans Formations → Nouvelle formation, sélectionnez Court, LMD, Santé ou École.</Step>
+        <Step number={2} title="Définissez le programme">Saisissez la filière/spécialité, le niveau, le tarif, la durée et les mensualités.</Step>
+        <Step number={3} title="Ajoutez le programme">Pour Santé, créez les modules puis rattachez les matières. Pour LMD, créez les UE et leurs matières.</Step>
+        <Step number={4} title="Ouvrez une session">Renseignez les dates, la capacité, le formateur responsable et l’année académique.</Step>
         <View style={styles.success}><Text style={styles.strong}>Bon ordre</Text><Text>Formation → Programme → Session → Inscription.</Text></View>
         <Footer logo={logo} dateEdition={dateEdition} />
       </Page>
@@ -323,11 +323,11 @@ export default function GuideUtilisationPdf({ logo, dateEdition }: GuideUtilisat
       <Page size="A4" style={styles.page}>
         <Entete logo={logo} section="Apprenants" />
         <Text style={styles.h1}>04. Inscrire les apprenants</Text>
-        <Step number={1} title="Ouvrez l’inscription" children="Menu Apprenants → Nouvelle inscription ou depuis une session existante." />
-        <Step number={2} title="Identifiez l’apprenant" children="Sélectionnez un dossier existant ou créez une nouvelle fiche avec identité, contact et photo facultative." />
-        <Step number={3} title="Choisissez la session" children="Sélectionnez la formation, le niveau, l’année académique et la classe/cohorte." />
-        <Step number={4} title="Validez les frais" children="Le système reprend les tarifs configurés et crée automatiquement les échéances." />
-        <Step number={5} title="Traitez les remises" children="Indiquez le type de remise, sa valeur et son motif pour garder une trace." />
+        <Step number={1} title="Ouvrez l’inscription">Menu Apprenants → Nouvelle inscription ou depuis une session existante.</Step>
+        <Step number={2} title="Identifiez l’apprenant">Sélectionnez un dossier existant ou créez une nouvelle fiche avec identité, contact et photo facultative.</Step>
+        <Step number={3} title="Choisissez la session">Sélectionnez la formation, le niveau, l’année académique et la classe/cohorte.</Step>
+        <Step number={4} title="Validez les frais">Le système reprend les tarifs configurés et crée automatiquement les échéances.</Step>
+        <Step number={5} title="Traitez les remises">Indiquez le type de remise, sa valeur et son motif pour garder une trace.</Step>
         <Text style={styles.h2}>Réinscription et redoublement</Text>
         <Bullet>Réinscription : passage au niveau suivant après une décision favorable.</Bullet>
         <Bullet>Redoublement : inscription au même niveau pour une nouvelle année.</Bullet>
@@ -343,9 +343,9 @@ export default function GuideUtilisationPdf({ logo, dateEdition }: GuideUtilisat
         <Entete logo={logo} section="Caisse" />
         <Text style={styles.h1}>05. Gérer les paiements et relances</Text>
         <Text style={styles.h2}>Enregistrer un paiement</Text>
-        <Step number={1} title="Ouvrez Paiements → Nouveau" children="Sélectionnez l’apprenant et vérifiez son reste à payer." />
-        <Step number={2} title="Choisissez le mode" children="Espèces, Wave, Orange Money ou virement. Saisissez une référence lorsqu’elle existe." />
-        <Step number={3} title="Confirmez" children="Le paiement peut être réparti sur plusieurs échéances. Un reçu numéroté est généré." />
+        <Step number={1} title="Ouvrez Paiements → Nouveau">Sélectionnez l’apprenant et vérifiez son reste à payer.</Step>
+        <Step number={2} title="Choisissez le mode">Espèces, Wave, Orange Money ou virement. Saisissez une référence lorsqu’elle existe.</Step>
+        <Step number={3} title="Confirmez">Le paiement peut être réparti sur plusieurs échéances. Un reçu numéroté est généré.</Step>
         <Text style={styles.h2}>Clôture de caisse</Text>
         <Bullet>À la fin de la journée, chaque caissier saisit son solde de caisse.</Bullet>
         <Bullet>L’écart doit être expliqué par un commentaire.</Bullet>
@@ -366,9 +366,9 @@ export default function GuideUtilisationPdf({ logo, dateEdition }: GuideUtilisat
         <Bullet>Kalaas signale les conflits de classe, enseignant ou salle.</Bullet>
         <Bullet>Consultez les vues par classe, enseignant ou salle.</Bullet>
         <Text style={styles.h2}>Appel</Text>
-        <Step number={1} title="Sélectionnez un cours" children="Ouvrez Présences → Appel, puis choisissez la session et le créneau." />
-        <Step number={2} title="Saisissez les statuts" children="Présent, absent, retard ou excusé. Les absents peuvent être traités comme une moyenne à 0 selon la règle active." />
-        <Step number={3} title="Enregistrez" children="Confirmez l’appel. La fiche apprenant calcule automatiquement son taux d’assiduité." />
+        <Step number={1} title="Sélectionnez un cours">Ouvrez Présences → Appel, puis choisissez la session et le créneau.</Step>
+        <Step number={2} title="Saisissez les statuts">Présent, absent, retard ou excusé. Les absents peuvent être traités comme une moyenne à 0 selon la règle active.</Step>
+        <Step number={3} title="Enregistrez">Confirmez l’appel. La fiche apprenant calcule automatiquement son taux d’assiduité.</Step>
         <Text style={styles.h2}>Rattrapage</Text>
         <Bullet>Un formateur peut corriger ou rattraper une séance dans la limite prévue par la plateforme, jusqu’à 7 jours.</Bullet>
         <Bullet>Une modification tardive doit rester documentée et justifiée.</Bullet>
@@ -380,9 +380,9 @@ export default function GuideUtilisationPdf({ logo, dateEdition }: GuideUtilisat
         <Entete logo={logo} section="Équipe" />
         <Text style={styles.h1}>07. Gérer les équipes et professeurs</Text>
         <Text style={styles.h2}>Inviter une personne</Text>
-        <Step number={1} title="Menu Équipe" children="Saisissez l’adresse e-mail et choisissez Directeur, Caissier ou Formateur." />
-        <Step number={2} title="Accepter l’invitation" children="À la première connexion, le compte est relié automatiquement." />
-        <Step number={3} title="Lier un professeur" children="Associez le compte à une fiche professeur permanente ou vacataire." />
+        <Step number={1} title="Menu Équipe">Saisissez l’adresse e-mail et choisissez Directeur, Caissier ou Formateur.</Step>
+        <Step number={2} title="Accepter l’invitation">À la première connexion, le compte est relié automatiquement.</Step>
+        <Step number={3} title="Lier un professeur">Associez le compte à une fiche professeur permanente ou vacataire.</Step>
         <Text style={styles.h2}>Suivi des professeurs</Text>
         <Bullet>Fiche permanente ou vacataire.
         </Bullet>
@@ -396,11 +396,11 @@ export default function GuideUtilisationPdf({ logo, dateEdition }: GuideUtilisat
       <Page size="A4" style={styles.page}>
         <Entete logo={logo} section="Notes" />
         <Text style={styles.h1}>08. Saisir les notes et verrouiller les évaluations</Text>
-        <Step number={1} title="Créez les évaluations" children="Dans Notes, choisissez la classe et la matière, puis ajoutez devoir, TP, examen, oral ou autre évaluation." />
-        <Step number={2} title="Définissez les pondérations" children="Le total des poids doit atteindre 100 % pour la matière. Fixez le barème sur 20 ou sur une autre échelle." />
-        <Step number={3} title="Saisissez les notes" children="Utilisez la grille mobile. Une absence peut valoir 0 et une dispense exclut l’évaluation du calcul." />
-        <Step number={4} title="Relisez les résultats" children="La moyenne devient provisoire tant qu’une note manque ou qu’une évaluation n’est pas verrouillée." />
-        <Step number={5} title="Verrouillez" children="La direction verrouille les évaluations terminées. Après verrouillage, les corrections nécessitent une procédure administrative." />
+        <Step number={1} title="Créez les évaluations">Dans Notes, choisissez la classe et la matière, puis ajoutez devoir, TP, examen, oral ou autre évaluation.</Step>
+        <Step number={2} title="Définissez les pondérations">Le total des poids doit atteindre 100 % pour la matière. Fixez le barème sur 20 ou sur une autre échelle.</Step>
+        <Step number={3} title="Saisissez les notes">Utilisez la grille mobile. Une absence peut valoir 0 et une dispense exclut l’évaluation du calcul.</Step>
+        <Step number={4} title="Relisez les résultats">La moyenne devient provisoire tant qu’une note manque ou qu’une évaluation n’est pas verrouillée.</Step>
+        <Step number={5} title="Verrouillez">La direction verrouille les évaluations terminées. Après verrouillage, les corrections nécessitent une procédure administrative.</Step>
         <View style={styles.table}>
           <View style={styles.tableHeader}><Text style={[styles.th, styles.col1]}>Statut</Text><Text style={[styles.th, styles.col2]}>Effet</Text></View>
           {[
@@ -443,9 +443,9 @@ export default function GuideUtilisationPdf({ logo, dateEdition }: GuideUtilisat
         <Entete logo={logo} section="Espace apprenant" />
         <Text style={styles.h1}>10. Espace apprenant et PWA</Text>
         <Text style={styles.h2}>Activer un étudiant</Text>
-        <Step number={1} title="Générez le code" children="Depuis la fiche étudiant, utilisez le panneau d’accès au portail." />
-        <Step number={2} title="Remettez le code" children="Le code est individuel et à usage unique. Ne communiquez jamais le code d’un autre étudiant." />
-        <Step number={3} title="Connectez-vous" children="L’étudiant crée ou ouvre son compte Clerk, puis saisit son code d’activation." />
+        <Step number={1} title="Générez le code">Depuis la fiche étudiant, utilisez le panneau d’accès au portail.</Step>
+        <Step number={2} title="Remettez le code">Le code est individuel et à usage unique. Ne communiquez jamais le code d’un autre étudiant.</Step>
+        <Step number={3} title="Connectez-vous">L’étudiant crée ou ouvre son compte Clerk, puis saisit son code d’activation.</Step>
         <Text style={styles.h2}>Informations disponibles</Text>
         <Bullet>Formations actives et emploi du temps.</Bullet>
         <Bullet>Présences et assiduité.</Bullet>

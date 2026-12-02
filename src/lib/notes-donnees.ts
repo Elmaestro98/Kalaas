@@ -203,8 +203,8 @@ export async function chargerResultatsClasse(db: DbInstitut, sessionId: string):
         semestres[cleSemestre(b.semestre)] = resultatSemestre(pourCalcul);
       }
       const resultatsModulesSante: Record<string, ResultatModuleSante> = {};
-      for (const module of modulesSanteConfig) {
-        const matieresModule = module.matieres;
+      for (const moduleSante of modulesSanteConfig) {
+        const matieresModule = moduleSante.matieres;
         let sommeContinu = 0;
         let poidsContinu = 0;
         let sommeSynthese = 0;
@@ -246,15 +246,15 @@ export async function chargerResultatsClasse(db: DbInstitut, sessionId: string):
         const moyenne =
           moyenneContinu !== null && moyenneSynthese !== null
             ? arrondi2(
-                (moyenneContinu * module.poidsContinu + moyenneSynthese * module.poidsSynthese) / 100,
+                (moyenneContinu * moduleSante.poidsContinu + moyenneSynthese * moduleSante.poidsSynthese) / 100,
               )
             : null;
-        resultatsModulesSante[module.id] = {
+        resultatsModulesSante[moduleSante.id] = {
           moyenneContinu,
           moyenneSynthese,
           moyenne,
           complete,
-          valide: moyenne === null ? null : moyenne >= module.seuilValidation,
+          valide: moyenne === null ? null : moyenne >= moduleSante.seuilValidation,
         };
       }
       return {

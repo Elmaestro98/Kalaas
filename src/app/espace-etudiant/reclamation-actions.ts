@@ -30,7 +30,8 @@ export async function deposerReclamationNote(
     return { erreur: resultat.error.issues[0]?.message ?? "Vérifiez votre demande.", succes: null };
   }
 
-  const acces = await prisma.accesApprenant.findFirst({
+  // Un étudiant peut être inscrit dans plusieurs établissements : on garde tous ses accès actifs
+  const accesActifs = await prisma.accesApprenant.findMany({
     where: {
       actif: true,
       utilisateur: { clerkUserId: userId },
@@ -38,24 +39,32 @@ export async function deposerReclamationNote(
     },
     select: { institutId: true, apprenantId: true },
   });
-  if (!acces) {
+  if (accesActifs.length === 0) {
     return { erreur: "Aucun accès étudiant actif n’est associé à ce compte.", succes: null };
   }
 
+  // La note doit appartenir à l'un de ces accès (même établissement ET même apprenant)
   const note = await prisma.note.findFirst({
     where: {
       id: resultat.data.noteId,
-      institutId: acces.institutId,
       statut: "NOTEE",
       valeur: { not: null },
-      inscription: {
-        apprenantId: acces.apprenantId,
-        statut: "ACTIVE",
-      },
+      OR: accesActifs.map((a) => ({
+        institutId: a.institutId,
+        inscription: { apprenantId: a.apprenantId, statut: "ACTIVE" as const },
+      })),
     },
-    select: { id: true, valeur: true, inscriptionId: true },
+    select: { id: true, valeur: true, inscriptionId: true, institutId: true, inscription: { select: { apprenantId: true } } },
   });
   if (!note || note.valeur === null) {
+    return { erreur: "Cette note n’est pas disponible pour une réclamation.", succes: null };
+  }
+
+  // L'accès retenu est celui de l'établissement de la note
+  const acces = accesActifs.find(
+    (a) => a.institutId === note.institutId && a.apprenantId === note.inscription.apprenantId,
+  );
+  if (!acces) {
     return { erreur: "Cette note n’est pas disponible pour une réclamation.", succes: null };
   }
 
