@@ -60,7 +60,7 @@ const SYNONYMES: Record<Champ, string[]> = {
   dejaPaye: ["dejapaye", "montantpaye", "montantdejapaye", "paye", "versement", "verse", "acompte"],
 };
 
-function normaliserEntete(texte: string): string {
+export function normaliserEntete(texte: string): string {
   return texte
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -93,7 +93,7 @@ function texteCellule(valeur: ExcelJS.CellValue): string {
 }
 
 // Une ligne du fichier avec son vrai numéro (celui qu'on voit dans Excel)
-type LigneTableau = { numero: number; cellules: string[] };
+export type LigneTableau = { numero: number; cellules: string[] };
 
 // CSV simple : séparateur « ; » (Excel français) ou « , », guillemets gérés
 function lireCsv(contenu: string): LigneTableau[] {
@@ -131,7 +131,7 @@ function lireCsv(contenu: string): LigneTableau[] {
   });
 }
 
-async function lireTableau(contenu: ArrayBuffer, nomFichier: string): Promise<LigneTableau[]> {
+export async function lireTableau(contenu: ArrayBuffer, nomFichier: string): Promise<LigneTableau[]> {
   if (nomFichier.toLowerCase().endsWith(".csv")) {
     return lireCsv(new TextDecoder("utf-8").decode(contenu));
   }
@@ -202,7 +202,8 @@ export type LigneImport = {
   message: string | null;
 };
 
-function lireDateNaissance(texte: string | undefined): string | null {
+// Date « AAAA-MM-JJ » ou « JJ/MM/AAAA » → « AAAA-MM-JJ » (null si illisible)
+export function lireDateNaissance(texte: string | undefined): string | null {
   if (!texte) return null;
   if (/^\d{4}-\d{2}-\d{2}$/.test(texte)) return texte;
   const fr = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(texte); // 12/03/2003
@@ -214,7 +215,7 @@ const MATRICULE_MAX = 40;
 
 // Matricule : espaces superflus retirés, casse conservée (ex. « N2025C1VP/1234 »)
 function lireMatricule(texte: string | undefined): string | null {
-  const m = (texte ?? "").replace(/s+/g, " ").trim();
+  const m = (texte ?? "").replace(/\s+/g, " ").trim();
   return m || null;
 }
 
