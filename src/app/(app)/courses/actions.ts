@@ -14,7 +14,7 @@ const MONTANT_MAX = 100_000_000;
 const schemaFormation = z
   .object({
     cycle: z.enum(
-      ["FORMATION_COURTE", "LICENCE", "MASTER", "DOCTORAT", "SANTE", "PRESCOLAIRE", "ELEMENTAIRE", "MOYEN", "SECONDAIRE"],
+      ["FORMATION_COURTE", "BTS", "LICENCE", "MASTER", "DOCTORAT", "SANTE", "PRESCOLAIRE", "ELEMENTAIRE", "MOYEN", "SECONDAIRE"],
       "Choisissez le type de formation.",
     ),
     intitule: z.string().trim().max(120, "120 caractères maximum."),

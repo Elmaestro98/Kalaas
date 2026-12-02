@@ -2,6 +2,7 @@ import type { TonBadge } from "@/components/ui/badge";
 
 export type Cycle =
   | "FORMATION_COURTE"
+  | "BTS"
   | "LICENCE"
   | "MASTER"
   | "DOCTORAT"
@@ -23,6 +24,8 @@ type InfoCycle = {
 
 export const CYCLES: Record<Cycle, InfoCycle> = {
   FORMATION_COURTE: { label: "Formation courte", famille: "COURTE", niveaux: [], ton: "neutral" },
+  // BTS : deux ans, organisé comme le supérieur (UE, crédits, semestres)
+  BTS: { label: "BTS", famille: "LMD", niveaux: ["1re année", "2e année"], ton: "neutral" },
   LICENCE: { label: "Licence", famille: "LMD", niveaux: ["L1", "L2", "L3"], ton: "info" },
   MASTER: { label: "Master", famille: "LMD", niveaux: ["M1", "M2"], ton: "gold" },
   DOCTORAT: { label: "Doctorat", famille: "LMD", niveaux: ["D1", "D2", "D3"], ton: "success" },
@@ -61,6 +64,7 @@ export const ORDRE_CYCLES: Cycle[] = [
   "ELEMENTAIRE",
   "MOYEN",
   "SECONDAIRE",
+  "BTS",
   "LICENCE",
   "MASTER",
   "DOCTORAT",

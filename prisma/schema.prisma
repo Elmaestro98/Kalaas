@@ -64,6 +64,7 @@ enum Offre {
 
 enum CycleFormation {
   FORMATION_COURTE
+  BTS
   LICENCE
   MASTER
   DOCTORAT

@@ -20,6 +20,7 @@ const AIDE_SERIE = "Lycée : L, S1, S2… Laissez vide s'il n'y a pas de série"
 
 const CHOIX_CYCLES: { valeur: Cycle; label: string; detail: string }[] = [
   { valeur: "FORMATION_COURTE", label: "Formation courte", detail: "Quelques mois" },
+  { valeur: "BTS", label: "BTS", detail: "2 ans · 1re et 2e année" },
   { valeur: "LICENCE", label: "Licence", detail: "L1 · L2 · L3" },
   { valeur: "MASTER", label: "Master", detail: "M1 · M2" },
   { valeur: "DOCTORAT", label: "Doctorat", detail: "D1 · D2 · D3" },

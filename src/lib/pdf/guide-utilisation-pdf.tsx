@@ -302,7 +302,7 @@ export default function GuideUtilisationPdf({ logo, dateEdition }: GuideUtilisat
           <View style={styles.tableHeader}><Text style={[styles.th, styles.col1]}>Type</Text><Text style={[styles.th, styles.col2]}>Organisation</Text></View>
           {[
             ["Formation courte", "Une offre, puis une ou plusieurs sessions."],
-            ["Licence / Master / Doctorat", "Filière, niveau, année académique et UE."],
+            ["BTS / Licence / Master / Doctorat", "Filière, niveau, année académique et UE (BTS : 2 ans)."],
             ["Santé", "Spécialité, niveau/cohorte, modules et matières/ECUE."],
             ["École", "Niveau, série facultative et périodes/trimestres."],
           ].map((row, i) => (

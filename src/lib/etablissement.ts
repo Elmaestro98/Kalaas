@@ -13,7 +13,7 @@ export const TYPES_ETABLISSEMENT: Record<
   },
   UNIVERSITE: {
     label: "Université ou école supérieure",
-    aide: "Licence, Master (LMD)",
+    aide: "BTS, Licence, Master (LMD)",
     apprenant: "Étudiant",
     apprenants: "Étudiants",
   },
