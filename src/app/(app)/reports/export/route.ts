@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import { exigerRole } from "@/lib/tenant";
 import { lireMois } from "@/lib/heures-donnees";
 import { LABEL_MODE } from "@/lib/paiements";
-import { evolution, rapportDuMois, situationImpayes } from "@/lib/rapports-donnees";
+import { effectifsParFormation, evolution, rapportDuMois, situationImpayes } from "@/lib/rapports-donnees";
 
 function entete(feuille: ExcelJS.Worksheet, colonnes: string[]) {
   const ligne = feuille.addRow(colonnes);
@@ -18,10 +18,11 @@ export async function GET(request: NextRequest) {
   const { institut, db } = await exigerRole("DIRECTEUR");
   const { debut, fin, cle } = lireMois(request.nextUrl.searchParams.get("mois") ?? undefined);
 
-  const [rapport, impayes, historique] = await Promise.all([
+  const [rapport, impayes, historique, effectifs] = await Promise.all([
     rapportDuMois(db, debut, fin, cle),
     situationImpayes(db),
     evolution(db, fin, 6),
+    effectifsParFormation(db, debut, fin),
   ]);
 
   const classeur = new ExcelJS.Workbook();
@@ -80,6 +81,24 @@ export async function GET(request: NextRequest) {
   for (const c of [2, 3, 4, 5]) {
     mois.getColumn(c).numFmt = "#,##0";
   }
+
+  const inscrits = classeur.addWorksheet("Inscriptions");
+  entete(inscrits, [
+    "Année académique",
+    "Formation",
+    "Cycle",
+    "Niveau",
+    "En cours (à ce jour)",
+    `Inscriptions ${cle}`,
+    "dont réinscriptions",
+  ]);
+  for (const g of effectifs) {
+    for (const l of g.lignes) {
+      inscrits.addRow([g.annee, l.formation, l.cycle, l.niveau, l.actifs, l.nouvelles, l.dontReinscriptions]);
+    }
+    inscrits.addRow([`Total ${g.annee}`, "", "", "", g.actifs, g.nouvelles]).font = { bold: true };
+  }
+  inscrits.columns = [{ width: 22 }, { width: 40 }, { width: 18 }, { width: 10 }, { width: 18 }, { width: 18 }, { width: 18 }];
 
   const contenu = await classeur.xlsx.writeBuffer();
   return new Response(new Uint8Array(contenu as ArrayBuffer), {

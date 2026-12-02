@@ -3,6 +3,7 @@ import type { DbInstitut } from "@/lib/prisma";
 import { dateDuJour } from "@/lib/echeancier";
 import { MODES_PAIEMENT, type ModePaiementSaisie } from "@/lib/paiements";
 import { CATEGORIES_DEPENSE, type CategorieDepenseSaisie } from "@/lib/depenses";
+import { CYCLES, ORDRE_CYCLES, codeNiveau, type Cycle } from "@/lib/lmd";
 
 const NON_ANNULE = { annulation: { is: null } };
 
@@ -178,4 +179,110 @@ export async function evolution(db: DbInstitut, fin: Date, nombreMois: number): 
     l.solde = l.encaisse - l.paie - l.depenses;
   }
   return lignes;
+}
+
+export type LigneEffectif = {
+  formationId: string;
+  formation: string;
+  cycle: string; // « Licence », « Formation courte »…
+  niveau: string; // « L2 », « CM1 »… (vide pour une formation courte)
+  actifs: number; // inscriptions en cours à ce jour
+  nouvelles: number; // inscriptions enregistrées pendant le mois affiché
+  dontReinscriptions: number; // parmi les « nouvelles » : réinscriptions et redoublements
+};
+
+export type GroupeEffectifs = {
+  annee: string; // « 2026-2027 », ou « Hors année académique » (formations courtes)
+  enCours: boolean;
+  lignes: LigneEffectif[];
+  actifs: number;
+  nouvelles: number;
+};
+
+// Inscriptions par formation, regroupées par année académique (LMD, écoles) :
+// effectif en cours à ce jour + inscriptions enregistrées pendant le mois.
+export async function effectifsParFormation(db: DbInstitut, debut: Date, fin: Date): Promise<GroupeEffectifs[]> {
+  const inscriptions = await db.inscription.findMany({
+    where: { OR: [{ statut: "ACTIVE" }, { date: { gte: debut, lt: fin } }] },
+    select: {
+      statut: true,
+      type: true,
+      date: true,
+      session: {
+        select: {
+          anneeAcademique: { select: { id: true, libelle: true, enCours: true, dateDebut: true } },
+          formation: { select: { id: true, intitule: true, cycle: true, niveau: true } },
+        },
+      },
+    },
+  });
+
+  const groupes = new Map<string, GroupeEffectifs & { tri: number; parFormation: Map<string, LigneEffectif & { ordre: number; niveauNum: number }> }>();
+
+  for (const i of inscriptions) {
+    const annee = i.session.anneeAcademique;
+    const cleGroupe = annee?.id ?? "aucune";
+    let groupe = groupes.get(cleGroupe);
+    if (!groupe) {
+      groupe = {
+        annee: annee?.libelle ?? "Hors année académique",
+        enCours: annee?.enCours ?? false,
+        tri: annee ? annee.dateDebut.getTime() : -Infinity,
+        lignes: [],
+        actifs: 0,
+        nouvelles: 0,
+        parFormation: new Map(),
+      };
+      groupes.set(cleGroupe, groupe);
+    }
+
+    const f = i.session.formation;
+    const cycle = f.cycle as Cycle;
+    let ligne = groupe.parFormation.get(f.id);
+    if (!ligne) {
+      ligne = {
+        formationId: f.id,
+        formation: f.intitule,
+        cycle: CYCLES[cycle].label,
+        niveau: codeNiveau(cycle, f.niveau),
+        actifs: 0,
+        nouvelles: 0,
+        dontReinscriptions: 0,
+        ordre: ORDRE_CYCLES.indexOf(cycle),
+        niveauNum: f.niveau ?? 0,
+      };
+      groupe.parFormation.set(f.id, ligne);
+    }
+
+    if (i.statut === "ACTIVE") {
+      ligne.actifs++;
+      groupe.actifs++;
+    }
+    if (i.date >= debut && i.date < fin) {
+      ligne.nouvelles++;
+      groupe.nouvelles++;
+      if (i.type !== "NOUVELLE") ligne.dontReinscriptions++;
+    }
+  }
+
+  // Année la plus récente d'abord ; dans une année : par cycle, niveau puis intitulé
+  return [...groupes.values()]
+    .sort((a, b) => b.tri - a.tri)
+    .map(({ annee, enCours, actifs, nouvelles, parFormation }) => ({
+      annee,
+      enCours,
+      actifs,
+      nouvelles,
+      lignes: [...parFormation.values()]
+        .sort((a, b) => a.ordre - b.ordre || a.niveauNum - b.niveauNum || a.formation.localeCompare(b.formation, "fr"))
+        .map((l) => ({
+          formationId: l.formationId,
+          formation: l.formation,
+          cycle: l.cycle,
+          niveau: l.niveau,
+          actifs: l.actifs,
+          nouvelles: l.nouvelles,
+          dontReinscriptions: l.dontReinscriptions,
+        })),
+    }));
 }

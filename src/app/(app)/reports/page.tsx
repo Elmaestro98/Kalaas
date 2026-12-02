@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, FileText } from "lucide-react";
 import { exigerRole } from "@/lib/tenant";
 import { formatFcfa } from "@/lib/format";
 import { lireMois } from "@/lib/heures-donnees";
 import { LABEL_MODE, TON_MODE } from "@/lib/paiements";
-import { evolution, rapportDuMois, situationImpayes } from "@/lib/rapports-donnees";
+import { effectifsParFormation, evolution, rapportDuMois, situationImpayes } from "@/lib/rapports-donnees";
 import Badge from "@/components/ui/badge";
 
 type ReportsPageProps = {
@@ -26,10 +26,11 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   const { mois } = await searchParams;
   const { debut, fin, cle } = lireMois(mois);
 
-  const [rapport, impayes, historique] = await Promise.all([
+  const [rapport, impayes, historique, effectifs] = await Promise.all([
     rapportDuMois(db, debut, fin, cle),
     situationImpayes(db),
     evolution(db, fin, 6),
+    effectifsParFormation(db, debut, fin),
   ]);
 
   const precedent = cleMois(new Date(Date.UTC(debut.getUTCFullYear(), debut.getUTCMonth() - 1, 1)));
@@ -49,6 +50,14 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
         >
           <Download size={18} aria-hidden="true" />
           Exporter Excel
+        </a>
+        <a
+          href={`/reports/pdf?mois=${cle}`}
+          download
+          className="flex h-11 items-center gap-2 rounded-md border border-border bg-surface-200 px-4 font-medium text-ink hover:bg-surface-100"
+        >
+          <FileText size={18} aria-hidden="true" />
+          Exporter PDF
         </a>
       </div>
 
@@ -223,6 +232,61 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
             </tbody>
           </table>
         </div>
+      </section>
+
+      {/* Inscriptions par formation (et par niveau et année académique) */}
+      <section className="mt-6 rounded-lg border border-border bg-surface-200 p-5">
+        <h2 className="font-semibold">Inscriptions par formation</h2>
+        <p className="mt-1 text-xs text-ink-muted">
+          « En cours » : inscriptions actives à ce jour. « Ce mois » : inscriptions enregistrées pendant le mois affiché,
+          dont réinscriptions et redoublements.
+        </p>
+        {effectifs.length === 0 ? (
+          <p className="mt-3 text-sm text-ink-muted">Aucune inscription en cours.</p>
+        ) : (
+          effectifs.map((g) => (
+            <div key={g.annee} className="mt-4 overflow-x-auto">
+              <h3 className="flex items-center gap-2 text-sm font-semibold">
+                {g.annee}
+                {g.enCours && <Badge ton="success">En cours</Badge>}
+              </h3>
+              <table className="mt-2 w-full min-w-md text-sm">
+                <thead>
+                  <tr className="border-b border-border text-left text-ink-muted">
+                    <th className="py-2 font-medium">Formation</th>
+                    <th className="py-2 font-medium">Niveau</th>
+                    <th className="py-2 text-right font-medium">En cours</th>
+                    <th className="py-2 text-right font-medium">Ce mois</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {g.lignes.map((l) => (
+                    <tr key={l.formationId} className="border-b border-border">
+                      <td className="py-2.5">
+                        {l.formation}
+                        <span className="ml-2 text-xs text-ink-muted">{l.cycle}</span>
+                      </td>
+                      <td className="py-2.5 text-ink-muted">{l.niveau || "—"}</td>
+                      <td className="py-2.5 text-right font-semibold tabular-nums">{l.actifs}</td>
+                      <td className="py-2.5 text-right tabular-nums">
+                        {l.nouvelles}
+                        {l.dontReinscriptions > 0 && (
+                          <span className="ml-1 text-xs text-ink-muted">(dont {l.dontReinscriptions} réinscr.)</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  <tr className="font-bold">
+                    <td className="py-2.5">Total</td>
+                    <td />
+                    <td className="py-2.5 text-right tabular-nums">{g.actifs}</td>
+                    <td className="py-2.5 text-right tabular-nums">{g.nouvelles}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          ))
+        )}
       </section>
 
       <p className="mt-4 text-xs text-ink-muted">

@@ -4,7 +4,7 @@
 
 Kalaas est un SaaS multi-tenant pour les **instituts de formation professionnelle** et les **établissements d'enseignement supérieur privés** au Sénégal, qu'ils proposent des formations courtes ou des diplômes du **système LMD (Licence, Master, Doctorat)**. Inscriptions et réinscriptions, échéanciers, encaissements (espèces, Wave, Orange Money, virement), reçus envoyés par WhatsApp et relances des impayés, depuis un navigateur ou un téléphone.
 
-> Statut : MVP en développement — cœur métier, paiements, reçus PDF, clôture de caisse, relances WhatsApp, LMD, notes, présences, emplois du temps et espace étudiant en place ; exports du tableau de bord, paiement en ligne et relances automatiques à venir.
+> Statut : MVP en développement — cœur métier, paiements, reçus PDF, clôture de caisse, relances WhatsApp, LMD, notes, présences, emplois du temps et espace étudiant en place ; paiement en ligne et relances automatiques à venir.
 > Cahier des charges : [`docs/Kalaas_Cahier_des_charges_MVP.md`](docs/Kalaas_Cahier_des_charges_MVP.md)
 
 ---
@@ -36,7 +36,7 @@ Un même établissement peut donc proposer « Licence Informatique de gestion �
 | Équipe | Invitation par e-mail (Caissier, Formateur, Directeur), acceptation automatique à la première connexion, changement de rôle, retrait d'accès, liaison compte ↔ fiche professeur | ✅ |
 | M5 ter — Professeurs | Fiches professeurs (permanents et vacataires, avec ou sans compte), affectation par matière et par classe, suivi des heures programmées / prévues, programmation envoyée par WhatsApp, « Ma semaine » pour le professeur connecté | ✅ |
 | M7 — Notes et UE | Unités d'enseignement par formation (code, semestre, crédits), coefficient par matière, évaluations pondérées (devoir, examen, TP… poids total 100 %, barème libre), grille de saisie des notes sur mobile (absent = 0, dispensé), saisie par le professeur de ses matières ou par la direction, verrouillage par la direction, résultats de la classe : moyenne par matière, UE (coefficients) et semestre (crédits), UE validée à 10 ou par compensation, crédits acquis, moyennes provisoires signalées, relevé de notes PDF (A4, par étudiant ou toute la classe, mention, rang, bilan annuel, filigrane « PROVISOIRE » tant que tout n'est pas verrouillé) | ✅ |
-| M6 — Tableau de bord et documents | Encaissé du jour / du mois, reste à recouvrer ✅ · attestation d'inscription et certificat de scolarité PDF (numéro unique ATT- / CS-, contenu figé, historique sur la fiche étudiant, refus si abandon ou transfert, assiduité sur le certificat) ✅ · exports Excel et PDF du tableau de bord 🔜 | 🟡 |
+| M6 — Tableau de bord et documents | Encaissé du jour / du mois, reste à recouvrer ✅ · attestation d'inscription et certificat de scolarité PDF (numéro unique ATT- / CS-, contenu figé, historique sur la fiche étudiant, refus si abandon ou transfert, assiduité sur le certificat) ✅ · rapport mensuel exportable en Excel et en PDF (encaissements, sorties, solde, 6 derniers mois, inscriptions par formation / niveau / année académique) ✅ | ✅ |
 | Espace étudiant | Activation par code individuel à usage unique, formations, emploi du temps, assiduité, frais, notes provisoires/finalisées et réclamation de note suivie par l'administration et le professeur, réponse finale communiquée à l'étudiant | ✅ |
 | Application installable (PWA) | Installation depuis le navigateur sur Android et iOS, avec écran hors connexion sans mise en cache des données privées | ✅ |
 
@@ -282,7 +282,7 @@ npx prisma migrate dev --name xxx # nouvelle migration
 - [ ] Paiements (reste) : paiement en ligne par lien Wave, relances automatiques (WhatsApp Cloud API, SMS)
 - [x] **Notes** : UE, coefficients, évaluations pondérées, saisie, résultats par semestre
 - [x] **Documents** : relevé de notes, attestation d'inscription, certificat de scolarité
-- [ ] **Pilotage** : exports du tableau de bord
+- [x] **Pilotage** : rapport mensuel exportable en Excel et en PDF, inscriptions par formation
 - [ ] **Pilote** : E-DEV Academy + 2 établissements (dont au moins un en LMD), corrections
 
 Lancement commercial dès que 3 établissements utilisent Kalaas chaque jour.
