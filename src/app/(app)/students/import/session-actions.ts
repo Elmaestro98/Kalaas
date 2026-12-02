@@ -11,6 +11,7 @@ import {
   lireCapacite,
   lireDate,
   lireFichierSessions,
+  plusProche,
   type ChampSession,
 } from "@/lib/import-sessions";
 
@@ -62,7 +63,16 @@ async function verifierSessions(db: Db, lignes: { numero: number; valeurs: Valeu
     // Formation : doit déjà exister dans Kalaas (même intitulé)
     const trouvees = formationsParCle.get(cleTexte(valeurs.formation ?? "")) ?? [];
     if (!valeurs.formation) erreurs.push("formation manquante");
-    else if (trouvees.length === 0) erreurs.push(`formation « ${valeurs.formation} » introuvable : créez-la d'abord`);
+    else if (trouvees.length === 0) {
+      const proche = plusProche(valeurs.formation, formations.map((f) => f.intitule));
+      erreurs.push(
+        proche
+          ? `formation « ${valeurs.formation} » introuvable : vouliez-vous dire « ${proche} » ?`
+          : formations.length === 0
+            ? "aucune formation dans cet établissement : créez d'abord les formations"
+            : `formation « ${valeurs.formation} » introuvable : créez-la d'abord`,
+      );
+    }
     else if (trouvees.length > 1) erreurs.push(`plusieurs formations s'appellent « ${valeurs.formation} »`);
     const formation = trouvees.length === 1 ? trouvees[0] : null;
 
@@ -77,7 +87,7 @@ async function verifierSessions(db: Db, lignes: { numero: number; valeurs: Valeu
       const annee = libelleAnnee ? anneesParLibelle.get(libelleAnnee) : undefined;
       if (!valeurs.annee) erreurs.push("année académique manquante");
       else if (!libelleAnnee) erreurs.push(`année « ${valeurs.annee} » illisible (ex. 2025-2026)`);
-      else if (!annee) erreurs.push(`année ${libelleAnnee} à créer d'abord dans Paramètres`);
+      else if (!annee) erreurs.push(`année ${libelleAnnee} introuvable : créez-la d'abord dans Paramètres`);
       else if (annee.archiveLe) erreurs.push(`année ${libelleAnnee} archivée`);
       else anneeId = annee.id;
     }

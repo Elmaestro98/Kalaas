@@ -74,6 +74,30 @@ export function cleTexte(texte: string): string {
   return normaliserEntete(texte);
 }
 
+// Nom le plus proche dans une liste (distance d'édition), pour suggérer « vouliez-vous dire … ? »
+export function plusProche(texte: string, candidats: string[]): string | null {
+  const cle = cleTexte(texte);
+  let meilleur: { nom: string; distance: number } | null = null;
+  for (const nom of candidats) {
+    const d = distance(cle, cleTexte(nom));
+    if (!meilleur || d < meilleur.distance) meilleur = { nom, distance: d };
+  }
+  // Au-delà d'un tiers de caractères différents, la suggestion n'aurait pas de sens
+  return meilleur && meilleur.distance <= Math.max(3, Math.floor(cle.length / 3)) ? meilleur.nom : null;
+}
+
+function distance(a: string, b: string): number {
+  let precedente = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const courante = [i];
+    for (let j = 1; j <= b.length; j++) {
+      courante[j] = Math.min(precedente[j] + 1, courante[j - 1] + 1, precedente[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    precedente = courante;
+  }
+  return precedente[b.length];
+}
+
 // Date lue et vérifiée (le 31/02 est refusé)
 export function lireDate(texte: string | undefined): string | null {
   const iso = lireDateNaissance(texte?.slice(0, 10));

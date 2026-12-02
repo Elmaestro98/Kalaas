@@ -133,7 +133,14 @@ function lireCsv(contenu: string): LigneTableau[] {
 
 export async function lireTableau(contenu: ArrayBuffer, nomFichier: string): Promise<LigneTableau[]> {
   if (nomFichier.toLowerCase().endsWith(".csv")) {
-    return lireCsv(new TextDecoder("utf-8").decode(contenu));
+    // UTF-8 d'abord ; un CSV réenregistré par Excel (Windows) est en « windows-1252 » : accents préservés
+    let texte: string;
+    try {
+      texte = new TextDecoder("utf-8", { fatal: true }).decode(contenu);
+    } catch {
+      texte = new TextDecoder("windows-1252").decode(contenu);
+    }
+    return lireCsv(texte);
   }
   const classeur = new ExcelJS.Workbook();
   await classeur.xlsx.load(contenu);
