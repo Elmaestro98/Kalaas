@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { flash } from "@/lib/flash";
 import { exigerRole } from "@/lib/tenant";
 import { tracer } from "@/lib/audit";
+import { dateDuJour } from "@/lib/echeancier";
 import type { EtatAction } from "@/lib/etat-action";
 import { prisma } from "@/lib/prisma";
 import { clerkClient } from "@clerk/nextjs/server";
@@ -235,6 +236,14 @@ export async function creerAnneeAcademique(
   }
 
   const enCours = d.enCours === "on";
+  // Une année achevée (reprise d'historique) est permise, mais elle ne peut pas être l'année en cours
+  if (enCours && new Date(d.dateFin) < dateDuJour()) {
+    return {
+      erreurs: { dateFin: "Une année achevée ne peut pas être l'année en cours : décochez la case." },
+      erreurGenerale: null,
+      succes: false,
+    };
+  }
   try {
     await db.$transaction(async (tx) => {
       if (enCours) {

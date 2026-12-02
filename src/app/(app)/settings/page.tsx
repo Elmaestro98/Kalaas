@@ -167,6 +167,8 @@ export default async function SettingsPage() {
           <AcademicYearForm
             key={anneeProposee}
             anneeProposee={anneeProposee}
+            anneeActuelle={anneeScolaire}
+            existantes={annees.map((a) => Number(a.libelle.slice(0, 4)))}
             premiereAnnee={annees.length === 0}
             scolaire={institut.typeEtablissement === "ECOLE"}
           />
