@@ -23,7 +23,7 @@ const CHOIX_CYCLES: { valeur: Cycle; label: string; detail: string }[] = [
   { valeur: "LICENCE", label: "Licence", detail: "L1 · L2 · L3" },
   { valeur: "MASTER", label: "Master", detail: "M1 · M2" },
   { valeur: "DOCTORAT", label: "Doctorat", detail: "D1 · D2 · D3" },
-  { valeur: "SANTE", label: "Santé", detail: "Niveau 1 → 12 · Cohortes" },
+  { valeur: "SANTE", label: "Santé", detail: "Cohortes 1 → 12" },
   { valeur: "PRESCOLAIRE", label: "Préscolaire", detail: "PS · MS · GS" },
   { valeur: "ELEMENTAIRE", label: "Élémentaire", detail: "CI → CM2" },
   { valeur: "MOYEN", label: "Moyen", detail: "6e → 3e" },
@@ -160,7 +160,7 @@ export default function CourseForm({ filieres }: { filieres: string[] }) {
               ) : (
                 <input type="hidden" name="filiere" value="" />
               )}
-              <Field id="niveau" label="Niveau" required error={erreurs.niveau}>
+              <Field id="niveau" label={sante ? "Cohorte" : "Niveau"} required error={erreurs.niveau}>
                 <select
                   id="niveau"
                   name="niveau"

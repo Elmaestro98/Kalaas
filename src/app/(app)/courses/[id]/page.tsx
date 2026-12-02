@@ -156,7 +156,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
     .filter((module) => module.active)
     .map((module) => ({
       id: module.id,
-      libelle: `${module.code ? `${module.code} · ` : ""}${module.intitule}${module.niveau ? ` · Niveau ${module.niveau}` : ""}`,
+      libelle: `${module.code ? `${module.code} · ` : ""}${module.intitule}${module.niveau ? ` · Cohorte ${module.niveau}` : ""}`,
     }));
 
   const propsLigne = { lmd, sante, modulesSante, formationId: formation.id, enseignants, ues: optionsUE, modifiable: estDirecteur };
@@ -226,7 +226,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
                         {module.intitule}
                       </h3>
                       <p className="text-xs text-ink-muted">
-                        Niveau {module.niveau ?? formation.niveau ?? 1} · Contrôle continu {module.poidsContinu} % · Synthèse {module.poidsSynthese} % · seuil {module.seuilValidation}/20
+                        Cohorte {module.niveau ?? formation.niveau ?? 1} · Contrôle continu {module.poidsContinu} % · Synthèse {module.poidsSynthese} % · seuil {module.seuilValidation}/20
                       </p>
                       {estDirecteur && (
                         <div className="w-full">

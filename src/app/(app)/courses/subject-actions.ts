@@ -167,7 +167,7 @@ const schemaModuleSante = z.object({
   formationId: z.string().min(1),
   code: z.string().trim().max(20, "20 caractères maximum."),
   intitule: z.string().trim().min(2, "Indiquez l'intitulé du module.").max(80, "80 caractères maximum."),
-  niveau: entierFacultatif(12, "Niveau Santé invalide."),
+  niveau: entierFacultatif(12, "Cohorte invalide (1 à 12)."),
   poidsContinu: z.coerce.number().int().min(0).max(100),
   poidsSynthese: z.coerce.number().int().min(0).max(100),
   seuilValidation: z.coerce.number().int().min(1).max(20),

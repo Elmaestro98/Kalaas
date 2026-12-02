@@ -43,7 +43,7 @@ export default function ModuleSanteForm({
           <input name="intitule" required maxLength={80} defaultValue={valeurs?.intitule ?? ""} placeholder="Anatomie et physiologie" className={`${classeChamp()} h-10`} />
         </label>
         <label className="space-y-1">
-          <span className="text-xs font-medium">Niveau *</span>
+          <span className="text-xs font-medium">Cohorte *</span>
           <input name="niveau" type="number" min={1} max={12} required defaultValue={valeurs?.niveau ?? niveau ?? 1} className={`${classeChamp()} h-10`} />
         </label>
       </div>

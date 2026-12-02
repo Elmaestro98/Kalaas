@@ -50,12 +50,14 @@ export default function CourseEditForm({ formation: f, filieres }: { formation: 
           <b>{CYCLES[f.cycle].label}</b>
           {avecNiveaux && (
             <>
-              <span className="text-ink-muted"> · Niveau : </span>
+              <span className="text-ink-muted"> · {estSante(f.cycle) ? "Cohorte" : "Niveau"} : </span>
               <b>{codeNiveau(f.cycle, f.niveau)}</b>
             </>
           )}
           <span className="mt-1 block text-xs text-ink-muted">
-            Le type et le niveau ne se modifient pas. Pour un autre niveau, créez une nouvelle formation.
+            {estSante(f.cycle)
+              ? "Le type et la cohorte ne se modifient pas. Pour une autre cohorte, créez une nouvelle formation."
+              : "Le type et le niveau ne se modifient pas. Pour un autre niveau, créez une nouvelle formation."}
           </span>
         </p>
 

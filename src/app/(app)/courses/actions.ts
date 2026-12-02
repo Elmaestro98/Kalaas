@@ -116,7 +116,7 @@ export async function creerFormation(
     return avecNiveaux
       ? {
           erreurs: {
-            niveau: `Le niveau ${codeNiveau(d.cycle, d.niveau!)} existe déjà${filiere ? " pour cette filière" : ""}.`,
+            niveau: `${estSante(d.cycle) ? "La" : "Le niveau"} ${codeNiveau(d.cycle, d.niveau!)} existe déjà${filiere ? " pour cette filière" : ""}.`,
           },
           erreurGenerale: null,
         }
