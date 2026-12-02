@@ -77,3 +77,22 @@ export function lireEntier(texte: string | undefined): number | null {
   const chiffres = (texte ?? "").replace(/[^\d]/g, "");
   return chiffres ? Number(chiffres) : null;
 }
+
+// Formation à créer d'après son seul nom (import de sessions dont la formation n'existe pas encore) :
+// « Santé Sage-femme — Cohorte 2 » → Santé, filière Sage-femme, cohorte 2 ; « Licence Droit — L1 » → Licence ;
+// sinon formation courte portant ce nom. Les tarifs sont laissés à 0, à compléter ensuite.
+export function deduireFormation(nom: string): { cycle: Cycle; filiere: string | null; niveau: number | null } {
+  const morceaux = nom.split(/\s+[—–-]\s+/);
+  if (morceaux.length >= 2) {
+    const debut = morceaux.slice(0, -1).join(" — ");
+    const code = morceaux[morceaux.length - 1];
+    for (const cycle of ORDRE_CYCLES) {
+      const label = CYCLES[cycle].label;
+      if (!CYCLES[cycle].niveaux.length || !normaliserEntete(debut).startsWith(normaliserEntete(label))) continue;
+      const niveau = lireNiveau(cycle, code);
+      const filiere = debut.slice(label.length).trim();
+      if (niveau && filiere.length >= 2) return { cycle, filiere, niveau };
+    }
+  }
+  return { cycle: "FORMATION_COURTE", filiere: null, niveau: null };
+}

@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { flash } from "@/lib/flash";
 import { exigerRole } from "@/lib/tenant";
 import { tracer } from "@/lib/audit";
+import { aDesNiveaux, intituleNiveau, libelleAnnee as libelleDeLAnnee, type Cycle } from "@/lib/lmd";
+import { deduireFormation } from "@/lib/import-formations";
 import {
   LIBELLES_CHAMPS_SESSION,
   cleTexte,
@@ -11,7 +13,6 @@ import {
   lireCapacite,
   lireDate,
   lireFichierSessions,
-  plusProche,
   type ChampSession,
 } from "@/lib/import-sessions";
 
@@ -26,7 +27,7 @@ export type ValeursSession = Partial<Record<ChampSession, string>>;
 export type LigneSession = {
   numero: number;
   valeurs: ValeursSession;
-  formation: string | null; // intitulé trouvé dans Kalaas
+  formation: string | null; // intitulé trouvé (ou qui sera créé) dans Kalaas
   nom: string;
   annee: string | null;
   dateDebut: string | null;
@@ -34,103 +35,136 @@ export type LigneSession = {
   capacite: number | null;
   terminee: boolean; // date de fin passée : session d'historique
   statut: "OK" | "ERREUR" | "DOUBLON";
-  message: string | null;
+  message: string | null; // erreur, ou remarque sur une ligne prête (formation / année créée automatiquement)
 };
 
-type LigneVerifiee = LigneSession & { formationId: string | null; anneeId: string | null };
+// Formation ou année absente de Kalaas : créée automatiquement à l'import, à compléter ensuite
+type FormationPrevue = { cle: string; intitule: string; cycle: Cycle; filiere: string | null; niveau: number | null };
+type AnneePrevue = { libelle: string; dateDebut: string; dateFin: string };
 
-// Vérifie chaque ligne avec les formations, années et sessions de l'établissement connecté
+type LigneVerifiee = LigneSession & {
+  formationId: string | null;
+  nouvelleFormation: FormationPrevue | null;
+  anneeId: string | null;
+  nouvelleAnnee: AnneePrevue | null;
+};
+
+// Clé d'une formation : type + filière + niveau, ou intitulé pour une formation courte
+function cleFormation(f: { intitule: string; cycle: Cycle; filiere: string | null; niveau: number | null }): string {
+  return aDesNiveaux(f.cycle) ? `${f.cycle}|${cleTexte(f.filiere ?? "")}|${f.niveau}` : `courte|${cleTexte(f.intitule)}`;
+}
+
+// Vérifie chaque ligne avec les formations, années et sessions de l'établissement connecté.
+// Seules les vraies erreurs bloquent (nom absent, date illisible…) ; ce qui manque est créé ou complété.
 async function verifierSessions(db: Db, lignes: { numero: number; valeurs: ValeursSession }[]): Promise<LigneVerifiee[]> {
   const [formations, annees, existantes] = await Promise.all([
-    db.formation.findMany({ where: { active: true }, select: { id: true, intitule: true, cycle: true } }),
-    db.anneeAcademique.findMany({ select: { id: true, libelle: true, archiveLe: true, dateDebut: true, dateFin: true } }),
+    db.formation.findMany({
+      where: { active: true },
+      select: { id: true, intitule: true, cycle: true, filiere: true, niveau: true },
+    }),
+    db.anneeAcademique.findMany({
+      select: { id: true, libelle: true, archiveLe: true, enCours: true, dateDebut: true, dateFin: true },
+    }),
     db.session.findMany({ where: { archiveLe: null }, select: { formationId: true, nom: true } }),
   ]);
 
-  const formationsParCle = new Map<string, typeof formations>();
+  const formationsParIntitule = new Map<string, typeof formations>();
   for (const f of formations) {
     const cle = cleTexte(f.intitule);
-    formationsParCle.set(cle, [...(formationsParCle.get(cle) ?? []), f]);
+    formationsParIntitule.set(cle, [...(formationsParIntitule.get(cle) ?? []), f]);
   }
+  const formationsParCle = new Map(formations.map((f) => [cleFormation(f), f]));
   const anneesParLibelle = new Map(annees.map((a) => [a.libelle, a]));
   const dejaOuvertes = new Set(existantes.map((s) => `${s.formationId}|${cleTexte(s.nom)}`));
   const vuesDansLeFichier = new Set<string>();
-  const aujourdhui = new Date().toISOString().slice(0, 10);
+  const maintenant = new Date();
+  const aujourdhui = maintenant.toISOString().slice(0, 10);
+  const jour = (d: Date) => d.toISOString().slice(0, 10);
+  // Année par défaut quand le fichier n'en donne pas : l'année en cours, sinon l'année scolaire actuelle
+  const anneeParDefaut =
+    annees.find((a) => a.enCours && !a.archiveLe)?.libelle ??
+    libelleDeLAnnee(maintenant.getMonth() >= 7 ? maintenant.getFullYear() : maintenant.getFullYear() - 1);
 
   return lignes.map(({ numero, valeurs }) => {
     const erreurs: string[] = [];
-
-    // Formation : doit déjà exister dans Kalaas (même intitulé)
-    const trouvees = formationsParCle.get(cleTexte(valeurs.formation ?? "")) ?? [];
-    if (!valeurs.formation) erreurs.push("formation manquante");
-    else if (trouvees.length === 0) {
-      const proche = plusProche(valeurs.formation, formations.map((f) => f.intitule));
-      erreurs.push(
-        proche
-          ? `formation « ${valeurs.formation} » introuvable : vouliez-vous dire « ${proche} » ?`
-          : formations.length === 0
-            ? "aucune formation dans cet établissement : créez d'abord les formations"
-            : `formation « ${valeurs.formation} » introuvable : créez-la d'abord`,
-      );
-    }
-    else if (trouvees.length > 1) erreurs.push(`plusieurs formations s'appellent « ${valeurs.formation} »`);
-    const formation = trouvees.length === 1 ? trouvees[0] : null;
+    const remarques: string[] = [];
 
     const nom = (valeurs.nom ?? "").replace(/\s+/g, " ").trim();
     if (nom.length < 2) erreurs.push("nom de la session manquant");
     else if (nom.length > 80) erreurs.push("nom trop long (80 caractères maximum)");
 
-    // Année : obligatoire hors formation courte, comme dans le formulaire « Ouvrir une session ».
-    // Elle fournit aussi les dates de la session quand le fichier n'en donne pas.
-    const avecAnnee = Boolean(formation && formation.cycle !== "FORMATION_COURTE");
-    const libelleAnnee = lireAnnee(valeurs.annee);
-    const annee = libelleAnnee ? anneesParLibelle.get(libelleAnnee) : undefined;
-    const anneeUtilisable = annee && !annee.archiveLe ? annee : undefined;
-    if (avecAnnee || valeurs.annee) {
-      if (!valeurs.annee) erreurs.push("année académique manquante");
-      else if (!libelleAnnee) erreurs.push(`année « ${valeurs.annee} » illisible (ex. 2025-2026)`);
-      else if (!annee) erreurs.push(`année ${libelleAnnee} introuvable : créez-la d'abord dans Paramètres`);
-      else if (annee.archiveLe) erreurs.push(`année ${libelleAnnee} archivée`);
+    // Formation : celle de Kalaas si elle existe, sinon créée automatiquement d'après son nom
+    const nomFormation = (valeurs.formation ?? "").replace(/\s+/g, " ").trim();
+    let formation: { id: string; intitule: string; cycle: Cycle } | null = null;
+    let nouvelleFormation: FormationPrevue | null = null;
+    if (nomFormation.length < 2) {
+      erreurs.push("formation manquante");
+    } else if (nomFormation.length > 120) {
+      erreurs.push("nom de formation trop long (120 caractères maximum)");
+    } else {
+      formation = formationsParIntitule.get(cleTexte(nomFormation))?.[0] ?? null;
+      if (!formation) {
+        const d = deduireFormation(nomFormation);
+        const intitule = d.niveau && d.filiere ? intituleNiveau(d.cycle, d.filiere, d.niveau) : nomFormation;
+        const prevue = { cle: "", intitule, ...d };
+        prevue.cle = cleFormation(prevue);
+        formation = formationsParCle.get(prevue.cle) ?? null; // même formation, écrite autrement
+        if (!formation) {
+          nouvelleFormation = prevue;
+          remarques.push(`formation « ${intitule} » créée automatiquement (tarifs à compléter)`);
+        }
+      }
     }
-    const anneeId = avecAnnee && anneeUtilisable ? anneeUtilisable.id : null;
+    const cycle = formation?.cycle ?? nouvelleFormation?.cycle ?? null;
+    const avecAnnee = Boolean(cycle && cycle !== "FORMATION_COURTE");
 
-    // Dates : celles du fichier si elles sont données, sinon celles de l'année académique
-    const jour = (d: Date) => d.toISOString().slice(0, 10);
-    const dateDebut = valeurs.dateDebut
-      ? lireDate(valeurs.dateDebut)
-      : anneeUtilisable
-        ? jour(anneeUtilisable.dateDebut)
+    // Année : celle du fichier, sinon l'année en cours ; créée automatiquement si elle n'existe pas
+    const anneeLue = lireAnnee(valeurs.annee);
+    if (valeurs.annee && !anneeLue) erreurs.push(`année « ${valeurs.annee} » illisible (ex. 2025-2026)`);
+    const libelle = anneeLue ?? anneeParDefaut;
+    const annee = anneesParLibelle.get(libelle);
+    if (annee?.archiveLe) erreurs.push(`année ${libelle} archivée : restaurez-la dans Paramètres`);
+
+    // Dates : celles du fichier, sinon celles de l'année (1er octobre → 31 juillet pour une année créée)
+    const debutLu = valeurs.dateDebut ? lireDate(valeurs.dateDebut) : null;
+    const finLue = valeurs.dateFin ? lireDate(valeurs.dateFin) : null;
+    if (valeurs.dateDebut && !debutLu) erreurs.push(`date de début « ${valeurs.dateDebut} » invalide`);
+    if (valeurs.dateFin && !finLue) erreurs.push(`date de fin « ${valeurs.dateFin} » invalide`);
+    const premiere = Number(libelle.slice(0, 4));
+    const nouvelleAnnee: AnneePrevue | null =
+      !annee
+        ? { libelle, dateDebut: debutLu ?? `${premiere}-10-01`, dateFin: finLue ?? `${premiere + 1}-07-31` }
         : null;
-    const dateFin = valeurs.dateFin ? lireDate(valeurs.dateFin) : anneeUtilisable ? jour(anneeUtilisable.dateFin) : null;
-    if (valeurs.dateDebut && !dateDebut) erreurs.push(`date de début « ${valeurs.dateDebut} » invalide`);
-    if (valeurs.dateFin && !dateFin) erreurs.push(`date de fin « ${valeurs.dateFin} » invalide`);
-    if (!avecAnnee && !valeurs.annee && (!valeurs.dateDebut || !valeurs.dateFin)) {
-      erreurs.push("indiquez l'année académique (ou les dates de début et de fin)");
-    }
+    if (nouvelleAnnee && avecAnnee) remarques.push(`année ${libelle} créée automatiquement`);
+    if (!valeurs.annee && avecAnnee) remarques.push(`année ${libelle} utilisée par défaut`);
+    const dateDebut = debutLu ?? (annee ? jour(annee.dateDebut) : (nouvelleAnnee?.dateDebut ?? null));
+    const dateFin = finLue ?? (annee ? jour(annee.dateFin) : (nouvelleAnnee?.dateFin ?? null));
     if (dateDebut && dateFin && dateFin <= dateDebut) erreurs.push("la fin doit être après le début");
 
     const capacite = lireCapacite(valeurs.capacite);
-    if (capacite === "invalide") erreurs.push("capacité invalide (1 à 500)");
+    if (capacite === "invalide") remarques.push("capacité illisible : laissée vide");
 
     const ligne: LigneVerifiee = {
       numero,
       valeurs,
-      formation: formation?.intitule ?? null,
+      formation: formation?.intitule ?? nouvelleFormation?.intitule ?? (nomFormation || null),
       nom,
-      annee: formation && formation.cycle !== "FORMATION_COURTE" ? libelleAnnee : null,
+      annee: avecAnnee ? libelle : null,
       dateDebut,
       dateFin,
       capacite: capacite === "invalide" ? null : capacite,
       terminee: Boolean(dateFin && dateFin < aujourdhui),
       statut: erreurs.length ? "ERREUR" : "OK",
-      message: erreurs.length ? erreurs.join(", ") : null,
+      message: erreurs.length ? erreurs.join(", ") : remarques.join(" · ") || null,
       formationId: formation?.id ?? null,
-      anneeId,
+      nouvelleFormation,
+      anneeId: avecAnnee ? (annee?.id ?? null) : null,
+      nouvelleAnnee: avecAnnee ? nouvelleAnnee : null,
     };
 
     // Doublons : même formation + même nom, déjà ouverte dans Kalaas ou deux fois dans le fichier
-    if (ligne.statut === "OK" && formation) {
-      const cle = `${formation.id}|${cleTexte(nom)}`;
+    if (ligne.statut === "OK") {
+      const cle = `${formation?.id ?? `nouvelle:${nouvelleFormation?.cle}`}|${cleTexte(nom)}`;
       if (dejaOuvertes.has(cle)) {
         ligne.statut = "DOUBLON";
         ligne.message = "cette session existe déjà";
@@ -213,16 +247,21 @@ export async function analyserFichierSessions(
   };
 }
 
-// ─── Étape 2 : créer les sessions valides ─────────
+// ─── Étape 2 : créer les sessions valides (et les formations / années manquantes) ─────────
 
 export type ResultatImportSessions = {
   erreur: string | null;
   creees: number;
+  formationsCreees: string[]; // intitulés des formations créées automatiquement (tarifs à compléter)
+  anneesCreees: string[];
   echecs: { numero: number; nom: string; raison: string }[];
 };
 
-export async function importerSessions(donnees: { lignes: { numero: number; valeurs: ValeursSession }[] }): Promise<ResultatImportSessions> {
+export async function importerSessions(donnees: {
+  lignes: { numero: number; valeurs: ValeursSession }[];
+}): Promise<ResultatImportSessions> {
   const { institut, membre, db } = await exigerRole("DIRECTEUR");
+  const vide = { creees: 0, formationsCreees: [], anneesCreees: [], echecs: [] };
 
   // On ne fait pas confiance à l'aperçu : tout est relu et revérifié ici
   const brutes = (Array.isArray(donnees.lignes) ? donnees.lignes : []).slice(0, LIGNES_MAX).map((l) => {
@@ -235,18 +274,67 @@ export async function importerSessions(donnees: { lignes: { numero: number; vale
   });
   const lignes = (await verifierSessions(db, brutes)).filter((l) => l.statut === "OK");
   if (lignes.length === 0) {
-    return { erreur: "Aucune session valide à créer.", creees: 0, echecs: [] };
+    return { erreur: "Aucune session valide à créer.", ...vide };
   }
 
+  // Une formation ou une année manquante n'est créée qu'une fois, même si plusieurs lignes l'utilisent
+  const formationsCreees = new Map<string, { id: string; intitule: string }>();
+  const anneesCreees = new Map<string, string>();
   const echecs: ResultatImportSessions["echecs"] = [];
   let creees = 0;
+
   for (const l of lignes) {
     try {
+      let formationId = l.formationId;
+      if (!formationId && l.nouvelleFormation) {
+        const p = l.nouvelleFormation;
+        const dejaFaite = formationsCreees.get(p.cle);
+        if (dejaFaite) {
+          formationId = dejaFaite.id;
+        } else {
+          const f = await db.formation.create({
+            data: {
+              institutId: institut.id,
+              intitule: p.intitule,
+              cycle: p.cycle,
+              filiere: p.filiere,
+              niveau: p.niveau,
+              // Tarifs à compléter ensuite (Formations → Modifier)
+              dureeMois: p.niveau ? 10 : 1,
+              fraisInscription: 0,
+              prixTotal: 0,
+              nbMensualites: 1,
+            },
+          });
+          formationsCreees.set(p.cle, { id: f.id, intitule: f.intitule });
+          formationId = f.id;
+        }
+      }
+
+      let anneeId = l.anneeId;
+      if (!anneeId && l.nouvelleAnnee) {
+        const a = l.nouvelleAnnee;
+        anneeId = anneesCreees.get(a.libelle) ?? null;
+        if (!anneeId) {
+          const creee = await db.anneeAcademique.create({
+            data: {
+              institutId: institut.id,
+              libelle: a.libelle,
+              dateDebut: new Date(a.dateDebut),
+              dateFin: new Date(a.dateFin),
+              enCours: false,
+            },
+          });
+          anneesCreees.set(a.libelle, creee.id);
+          anneeId = creee.id;
+        }
+      }
+
       await db.session.create({
         data: {
           institutId: institut.id,
-          formationId: l.formationId!,
-          anneeAcademiqueId: l.anneeId,
+          formationId: formationId!,
+          anneeAcademiqueId: anneeId,
           nom: l.nom,
           dateDebut: new Date(l.dateDebut!),
           dateFin: new Date(l.dateFin!),
@@ -266,11 +354,23 @@ export async function importerSessions(donnees: { lignes: { numero: number; vale
     action: "IMPORT_SESSIONS",
     entite: "Session",
     entiteId: "import",
-    apres: { creees, echecs: echecs.length },
+    apres: {
+      creees,
+      echecs: echecs.length,
+      formationsCreees: [...formationsCreees.values()].map((f) => f.intitule),
+      anneesCreees: [...anneesCreees.keys()],
+    },
   });
 
   revalidatePath("/courses");
+  revalidatePath("/settings");
   revalidatePath("/students/import");
   if (creees > 0) await flash(`${creees} session${creees > 1 ? "s" : ""} créée${creees > 1 ? "s" : ""}.`);
-  return { erreur: null, creees, echecs };
+  return {
+    erreur: null,
+    creees,
+    formationsCreees: [...formationsCreees.values()].map((f) => f.intitule),
+    anneesCreees: [...anneesCreees.keys()],
+    echecs,
+  };
 }

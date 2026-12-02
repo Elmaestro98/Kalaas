@@ -54,6 +54,29 @@ function Assistant({ onRecommencer }: { onRecommencer: () => void }) {
         <p className="mt-1 text-sm text-ink-muted">
           Vous pouvez maintenant importer les apprenants de chaque session (onglet « Apprenants »).
         </p>
+        {resultat.anneesCreees.length > 0 && (
+          <p className="mt-3 text-sm">
+            Année{resultat.anneesCreees.length > 1 ? "s" : ""} créée{resultat.anneesCreees.length > 1 ? "s" : ""}{" "}
+            automatiquement : <b>{resultat.anneesCreees.join(", ")}</b>. Vérifiez leurs dates dans Paramètres.
+          </p>
+        )}
+        {resultat.formationsCreees.length > 0 && (
+          <div className="mt-4 rounded-md bg-warning-soft p-4 text-sm">
+            <p className="font-semibold text-warning">
+              {resultat.formationsCreees.length} formation{resultat.formationsCreees.length > 1 ? "s" : ""} créée
+              {resultat.formationsCreees.length > 1 ? "s" : ""} automatiquement, sans tarifs
+            </p>
+            <p className="mt-1">
+              Complétez leurs frais et mensualités (Formations → Modifier) <b>avant</b> d&apos;importer les
+              apprenants : leur échéancier et leur « déjà payé » en dépendent.
+            </p>
+            <ul className="mt-2 list-disc space-y-0.5 pl-5">
+              {resultat.formationsCreees.map((f) => (
+                <li key={f}>{f}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         {resultat.echecs.length > 0 && (
           <div className="mt-4 rounded-md bg-warning-soft p-4 text-sm">
             <p className="font-semibold text-warning">{resultat.echecs.length} ligne(s) non créée(s)</p>
@@ -100,8 +123,8 @@ function Assistant({ onRecommencer }: { onRecommencer: () => void }) {
             <h2 className="font-semibold">1. Votre fichier de sessions</h2>
             <p className="mt-1 text-sm text-ink-muted">
               Une ligne par session. Colonnes : formation, nom de la session, année académique (capacité et horaires
-              facultatifs). Les dates de la session sont celles de l&apos;année académique, créée au préalable dans
-              Paramètres.
+              facultatifs). Les dates sont celles de l&apos;année académique. Une formation ou une année absente de
+              Kalaas est créée automatiquement : vous pourrez la compléter ensuite.
             </p>
           </div>
           <a

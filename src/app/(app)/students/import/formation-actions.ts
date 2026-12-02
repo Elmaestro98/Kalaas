@@ -8,6 +8,7 @@ import { CYCLES, aDesNiveaux, estLmd, estSante, intituleNiveau, type Cycle } fro
 import { cleTexte } from "@/lib/import-sessions";
 import {
   LIBELLES_CHAMPS_FORMATION,
+  deduireFormation,
   lireCycle,
   lireEntier,
   lireFichierFormations,
@@ -62,19 +63,24 @@ async function verifierFormations(db: Db, lignes: { numero: number; valeurs: Val
 
   return lignes.map(({ numero, valeurs }) => {
     const erreurs: string[] = [];
+    const remarques: string[] = []; // ce qui manque n'empêche pas la création : à compléter ensuite
 
     const cycle = lireCycle(valeurs.type);
     if (!valeurs.type) erreurs.push("type manquant (Licence, BTS, Santé, Formation courte…)");
     else if (!cycle) erreurs.push(`type « ${valeurs.type} » inconnu`);
 
     const avecNiveaux = cycle ? aDesNiveaux(cycle) : false;
-    const filiere = (valeurs.filiere ?? "").replace(/\s+/g, " ").trim();
+    const intituleSaisi = (valeurs.intitule ?? "").replace(/\s+/g, " ").trim();
+    // Filière ou niveau absents : retrouvés dans l'intitulé s'il a la forme « Santé Sage-femme — Cohorte 2 »
+    const deduite = intituleSaisi ? deduireFormation(intituleSaisi) : null;
+    const depuisIntitule = deduite && deduite.cycle === cycle ? deduite : null;
+    const filiere = (valeurs.filiere ?? "").replace(/\s+/g, " ").trim() || depuisIntitule?.filiere || "";
     if (cycle && (estLmd(cycle) || estSante(cycle)) && filiere.length < 2) erreurs.push("filière manquante");
     if (filiere.length > 80) erreurs.push("filière trop longue (80 caractères maximum)");
 
     let niveau: number | null = null;
     if (cycle && avecNiveaux) {
-      niveau = lireNiveau(cycle, valeurs.niveau);
+      niveau = valeurs.niveau ? lireNiveau(cycle, valeurs.niveau) : (depuisIntitule?.niveau ?? null);
       if (!niveau) {
         const possibles = CYCLES[cycle].niveaux.join(", ");
         erreurs.push(valeurs.niveau ? `niveau « ${valeurs.niveau} » inconnu (${possibles})` : `niveau manquant (${possibles})`);
@@ -82,7 +88,6 @@ async function verifierFormations(db: Db, lignes: { numero: number; valeurs: Val
     }
 
     // Avec niveaux, l'intitulé est construit par Kalaas (« Santé Sage-femme — Cohorte 2 »)
-    const intituleSaisi = (valeurs.intitule ?? "").replace(/\s+/g, " ").trim();
     const intitule = cycle && avecNiveaux && niveau ? intituleNiveau(cycle, filiere, niveau) : intituleSaisi;
     if (cycle && !avecNiveaux && intitule.length < 2) erreurs.push("intitulé manquant");
     if (intitule.length > 120) erreurs.push("intitulé trop long (120 caractères maximum)");
@@ -90,17 +95,20 @@ async function verifierFormations(db: Db, lignes: { numero: number; valeurs: Val
     const fraisInscription = lireEntier(valeurs.fraisInscription) ?? 0;
     if (fraisInscription > MONTANT_MAX) erreurs.push("frais d'inscription trop élevés");
 
-    const nbMensualites = lireEntier(valeurs.nbMensualites);
-    if (!nbMensualites || nbMensualites > 36) erreurs.push("nombre de mensualités manquant ou invalide (1 à 36)");
+    // Tarifs absents : 0 FCFA et 1 mensualité, à compléter ensuite (Formations → Modifier)
+    const nbLu = lireEntier(valeurs.nbMensualites);
+    if (nbLu !== null && (nbLu < 1 || nbLu > 36)) erreurs.push("nombre de mensualités invalide (1 à 36)");
+    if (!nbLu) remarques.push("mensualités à compléter");
+    const nbMensualites = nbLu || 1;
 
     // Scolarité (hors inscription) : donnée directement, ou mensualité × nombre de mensualités
     const mensualite = lireEntier(valeurs.mensualite);
-    const prixTotal = lireEntier(valeurs.prixTotal) ?? (mensualite && nbMensualites ? mensualite * nbMensualites : null);
-    if (!prixTotal) erreurs.push("scolarité manquante (ou montant de la mensualité)");
-    else if (prixTotal > MONTANT_MAX) erreurs.push("scolarité trop élevée, vérifiez le nombre de zéros");
+    const prixTotal = lireEntier(valeurs.prixTotal) ?? (mensualite && nbLu ? mensualite * nbLu : 0);
+    if (prixTotal > MONTANT_MAX) erreurs.push("scolarité trop élevée, vérifiez le nombre de zéros");
+    if (!prixTotal) remarques.push("scolarité à compléter (0 FCFA)");
 
-    const dureeMois = lireEntier(valeurs.dureeMois) ?? (avecNiveaux ? 10 : (nbMensualites ?? 0));
-    if (dureeMois < 1 || dureeMois > 60) erreurs.push("durée invalide (1 à 60 mois)");
+    const dureeLue = lireEntier(valeurs.dureeMois);
+    const dureeMois = dureeLue && dureeLue <= 60 ? dureeLue : avecNiveaux ? 10 : Math.max(1, nbMensualites);
 
     const ligne: LigneVerifiee = {
       numero,
@@ -111,9 +119,9 @@ async function verifierFormations(db: Db, lignes: { numero: number; valeurs: Val
       nbMensualites,
       prixTotal,
       statut: erreurs.length ? "ERREUR" : "OK",
-      message: erreurs.length ? erreurs.join(", ") : null,
+      message: erreurs.length ? erreurs.join(", ") : remarques.join(" · ") || null,
       creation:
-        !erreurs.length && cycle && nbMensualites && prixTotal
+        !erreurs.length && cycle
           ? {
               intitule,
               cycle,
