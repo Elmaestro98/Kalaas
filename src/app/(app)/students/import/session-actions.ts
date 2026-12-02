@@ -43,7 +43,7 @@ type LigneVerifiee = LigneSession & { formationId: string | null; anneeId: strin
 async function verifierSessions(db: Db, lignes: { numero: number; valeurs: ValeursSession }[]): Promise<LigneVerifiee[]> {
   const [formations, annees, existantes] = await Promise.all([
     db.formation.findMany({ where: { active: true }, select: { id: true, intitule: true, cycle: true } }),
-    db.anneeAcademique.findMany({ select: { id: true, libelle: true, archiveLe: true } }),
+    db.anneeAcademique.findMany({ select: { id: true, libelle: true, archiveLe: true, dateDebut: true, dateFin: true } }),
     db.session.findMany({ where: { archiveLe: null }, select: { formationId: true, nom: true } }),
   ]);
 
@@ -80,22 +80,33 @@ async function verifierSessions(db: Db, lignes: { numero: number; valeurs: Valeu
     if (nom.length < 2) erreurs.push("nom de la session manquant");
     else if (nom.length > 80) erreurs.push("nom trop long (80 caractères maximum)");
 
-    // Année : obligatoire hors formation courte, comme dans le formulaire « Ouvrir une session »
-    let anneeId: string | null = null;
+    // Année : obligatoire hors formation courte, comme dans le formulaire « Ouvrir une session ».
+    // Elle fournit aussi les dates de la session quand le fichier n'en donne pas.
+    const avecAnnee = Boolean(formation && formation.cycle !== "FORMATION_COURTE");
     const libelleAnnee = lireAnnee(valeurs.annee);
-    if (formation && formation.cycle !== "FORMATION_COURTE") {
-      const annee = libelleAnnee ? anneesParLibelle.get(libelleAnnee) : undefined;
+    const annee = libelleAnnee ? anneesParLibelle.get(libelleAnnee) : undefined;
+    const anneeUtilisable = annee && !annee.archiveLe ? annee : undefined;
+    if (avecAnnee || valeurs.annee) {
       if (!valeurs.annee) erreurs.push("année académique manquante");
       else if (!libelleAnnee) erreurs.push(`année « ${valeurs.annee} » illisible (ex. 2025-2026)`);
       else if (!annee) erreurs.push(`année ${libelleAnnee} introuvable : créez-la d'abord dans Paramètres`);
       else if (annee.archiveLe) erreurs.push(`année ${libelleAnnee} archivée`);
-      else anneeId = annee.id;
     }
+    const anneeId = avecAnnee && anneeUtilisable ? anneeUtilisable.id : null;
 
-    const dateDebut = lireDate(valeurs.dateDebut);
-    const dateFin = lireDate(valeurs.dateFin);
-    if (!dateDebut) erreurs.push(valeurs.dateDebut ? `date de début « ${valeurs.dateDebut} » invalide` : "date de début manquante");
-    if (!dateFin) erreurs.push(valeurs.dateFin ? `date de fin « ${valeurs.dateFin} » invalide` : "date de fin manquante");
+    // Dates : celles du fichier si elles sont données, sinon celles de l'année académique
+    const jour = (d: Date) => d.toISOString().slice(0, 10);
+    const dateDebut = valeurs.dateDebut
+      ? lireDate(valeurs.dateDebut)
+      : anneeUtilisable
+        ? jour(anneeUtilisable.dateDebut)
+        : null;
+    const dateFin = valeurs.dateFin ? lireDate(valeurs.dateFin) : anneeUtilisable ? jour(anneeUtilisable.dateFin) : null;
+    if (valeurs.dateDebut && !dateDebut) erreurs.push(`date de début « ${valeurs.dateDebut} » invalide`);
+    if (valeurs.dateFin && !dateFin) erreurs.push(`date de fin « ${valeurs.dateFin} » invalide`);
+    if (!avecAnnee && !valeurs.annee && (!valeurs.dateDebut || !valeurs.dateFin)) {
+      erreurs.push("indiquez l'année académique (ou les dates de début et de fin)");
+    }
     if (dateDebut && dateFin && dateFin <= dateDebut) erreurs.push("la fin doit être après le début");
 
     const capacite = lireCapacite(valeurs.capacite);

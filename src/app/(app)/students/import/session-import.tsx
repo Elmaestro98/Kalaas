@@ -99,8 +99,9 @@ function Assistant({ onRecommencer }: { onRecommencer: () => void }) {
           <div>
             <h2 className="font-semibold">1. Votre fichier de sessions</h2>
             <p className="mt-1 text-sm text-ink-muted">
-              Une ligne par session. Colonnes : formation, nom de la session, année académique, début, fin (capacité et
-              horaires facultatifs). Les formations et les années doivent déjà exister.
+              Une ligne par session. Colonnes : formation, nom de la session, année académique (capacité et horaires
+              facultatifs). Les dates de la session sont celles de l&apos;année académique, créée au préalable dans
+              Paramètres.
             </p>
           </div>
           <a

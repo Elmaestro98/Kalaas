@@ -18,8 +18,6 @@ export async function GET() {
     { header: "Formation", key: "formation", width: 42 },
     { header: "Nom de la session", key: "nom", width: 30 },
     { header: "Année académique", key: "annee", width: 18 },
-    { header: "Début", key: "debut", width: 14 },
-    { header: "Fin", key: "fin", width: 14 },
     { header: "Capacité", key: "capacite", width: 10 },
     { header: "Horaires", key: "horaires", width: 20 },
   ];
@@ -29,8 +27,6 @@ export async function GET() {
     formation: exemple?.intitule ?? "Licence Informatique de gestion — L1",
     nom: "Promotion 2026-2027",
     annee: annees[0]?.libelle ?? "2026-2027",
-    debut: "09/11/2026",
-    fin: "30/08/2027",
     capacite: 40,
     horaires: "Lun-Ven 8h-13h",
   });
@@ -39,7 +35,7 @@ export async function GET() {
   entete.font = { bold: true, color: { argb: "FFFFFFFF" } };
   entete.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0D1B2A" } };
   feuille.views = [{ state: "frozen", ySplit: 1 }];
-  for (const col of ["debut", "fin", "annee"]) feuille.getColumn(col).numFmt = "@";
+  feuille.getColumn("annee").numFmt = "@";
 
   // Les noms exacts à recopier dans la colonne « Formation »
   const liste = classeur.addWorksheet("Formations et années");
@@ -55,8 +51,8 @@ export async function GET() {
     ["Colonne", "Comment la remplir"],
     ["Formation", "Obligatoire. Intitulé exact d'une formation déjà créée dans Kalaas (voir l'onglet « Formations et années »)."],
     ["Nom de la session", "Obligatoire. Ex. « Promotion 2026-2027 », « Cohorte 9 », « 6e A »."],
-    ["Année académique", "Obligatoire sauf pour une formation courte. Format 2026-2027. L'année doit exister dans Paramètres."],
-    ["Début, Fin", "Obligatoires. Format JJ/MM/AAAA (ex. 09/11/2026). Une session déjà terminée est acceptée (historique)."],
+    ["Année académique", "Obligatoire. Format 2026-2027. L'année doit exister dans Paramètres : la session reprend ses dates de début et de fin. Une année achevée est acceptée (historique)."],
+    ["Dates (facultatif)", "Pour des dates différentes de celles de l'année, ajoutez des colonnes « Début » et « Fin » (JJ/MM/AAAA)."],
     ["Capacité", "Facultatif. Nombre de places (1 à 500)."],
     ["Horaires", "Facultatif. Ex. « Lun-Ven 8h-13h »."],
     ["", "Supprimez la ligne d'exemple avant l'import. Une session qui existe déjà (même formation, même nom) est ignorée."],
