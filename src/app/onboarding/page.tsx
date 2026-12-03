@@ -7,7 +7,7 @@ export default async function OnboardingPage() {
   const { orgId } = await auth.protect();
 
   if (!orgId) {
-    redirect("/");
+    redirect("/choose-organization");
   }
 
   const institut = await prisma.institut.findUnique({

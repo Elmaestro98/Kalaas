@@ -11,7 +11,7 @@ export const getContexte = cache(async () => {
   const { userId, orgId } = await auth.protect();
 
   if (!orgId) {
-    redirect("/");
+    redirect("/choose-organization");
   }
 
   const institut = await prisma.institut.findUnique({

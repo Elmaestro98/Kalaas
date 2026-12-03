@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
+import { destinationConnecte } from "@/lib/destination";
 import { OrganizationSwitcher, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 import { Check, ChevronDown, History, Lock, ShieldCheck, Undo2 } from "lucide-react";
 import ProductTour from "@/components/landing/product-tour";
@@ -121,8 +123,14 @@ function Bouton({ children, variante = "plein" }: { children: ReactNode; variant
   );
 }
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ accueil?: string }> }) {
   const { userId, orgId } = await auth();
+
+  // Déjà connecté (la session est gardée dans le cookie sécurisé de Clerk) : on va directement à son espace.
+  // « /?accueil » permet quand même de revoir la page de présentation.
+  if (userId && (await searchParams).accueil === undefined) {
+    redirect(await destinationConnecte(userId, orgId ?? null));
+  }
 
   // Le même bouton principal partout : essai pour un visiteur, accès direct pour un utilisateur
   const appel = (variante: "plein" | "clair") =>
