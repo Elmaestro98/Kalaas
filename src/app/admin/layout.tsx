@@ -17,6 +17,17 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         <span className="hidden rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold tracking-wider uppercase sm:inline">
           Administration
         </span>
+        <nav aria-label="Administration" className="flex gap-1 text-sm">
+          <Link href="/admin" className="rounded-md px-3 py-1.5 text-white/80 hover:bg-white/10 hover:text-white">
+            Tableau de bord
+          </Link>
+          <Link
+            href="/admin/establishments"
+            className="rounded-md px-3 py-1.5 text-white/80 hover:bg-white/10 hover:text-white"
+          >
+            Établissements
+          </Link>
+        </nav>
         <div className="flex-1" />
         <Link href="/dashboard" className="text-sm text-white/75 hover:text-white">
           Retour à mon établissement

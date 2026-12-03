@@ -180,7 +180,9 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
                 return (
                   <tr key={e.id}>
                     <th scope="row" className="px-5 py-3 text-left font-medium">
-                      {e.nom}
+                      <Link href={`/admin/establishments/${e.id}`} className="text-ink hover:underline">
+                        {e.nom}
+                      </Link>
                       {e.suspendu && (
                         <span className="ml-2">
                           <Badge ton="danger">Suspendu</Badge>
