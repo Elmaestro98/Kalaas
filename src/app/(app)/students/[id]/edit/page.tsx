@@ -69,21 +69,23 @@ export default async function EditStudentPage({ params }: EditStudentPageProps) 
 
       {membre.role === "DIRECTEUR" && (
         <section className="mt-6 rounded-lg border border-danger/30 bg-surface-200 p-5">
-          <h2 className="font-semibold">{historique ? "Archiver la fiche" : "Supprimer la fiche"}</h2>
+          <h2 className="font-semibold">Supprimer la fiche</h2>
           <p className="mt-1 mb-4 text-sm text-ink-muted">
-            {actives > 0
-              ? "Une inscription est encore active : déclarez d'abord l'abandon depuis la fiche, puis revenez ici."
-              : historique
-                ? "Cette fiche a des inscriptions ou des paiements. Elle sera archivée : masquée de la liste, mais reçus, paiements et notes restent intacts. Vous pourrez la restaurer."
-                : "Cette fiche n'a ni inscription ni paiement : elle sera supprimée définitivement."}
+            {historique
+              ? `Suppression définitive : la fiche ET ses ${apprenant._count.inscriptions} inscription(s) (${actives} active(s)), ses ${apprenant._count.paiements} paiement(s), ses échéances, notes et présences seront effacés de la base. La caisse et les rapports seront recalculés. Action irréversible.`
+              : "Cette fiche n'a ni inscription ni paiement : elle sera supprimée définitivement."}
           </p>
           <ConfirmAction
             action={supprimerApprenant}
             champs={{ id: apprenant.id }}
-            label={historique ? "Archiver" : "Supprimer"}
+            label="Supprimer"
             icone={<Trash2 size={18} aria-hidden="true" />}
-            message={historique ? `Archiver la fiche de ${nom} ?` : `Supprimer définitivement la fiche de ${nom} ?`}
-            labelConfirmer={historique ? "Oui, archiver" : "Oui, supprimer"}
+            message={
+              historique
+                ? `Supprimer définitivement ${nom} et tout son historique (inscriptions, paiements, notes) ? Impossible à annuler.`
+                : `Supprimer définitivement la fiche de ${nom} ?`
+            }
+            labelConfirmer="Oui, tout supprimer"
           />
         </section>
       )}

@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { flash } from "@/lib/flash";
 import { redirect } from "next/navigation";
 import { exigerRole } from "@/lib/tenant";
+import type { EtatAction } from "@/lib/etat-action";
+import { tracer } from "@/lib/audit";
 import { dateDuJour } from "@/lib/echeancier";
 import { referenceObligatoire } from "@/lib/paiements";
 import { caisseCloturee } from "@/lib/caisse";
@@ -175,5 +177,39 @@ export async function annulerDepense(
   await flash("Dépense annulée.");
   revalidatePath("/expenses");
   revalidatePath("/reports");
+  return { erreur: null };
+}
+
+// ─── Supprimer une dépense (définitif, directeur uniquement) ───
+// La dépense disparaît de la base : la caisse et les rapports sont recalculés. Trace dans le journal d'audit.
+export async function supprimerDepense(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
+  const { institut, membre, db } = await exigerRole("DIRECTEUR");
+  const depense = await db.depense.findFirst({ where: { id: String(formData.get("id") ?? "") } });
+  if (!depense) {
+    return { erreur: "Dépense introuvable." };
+  }
+
+  await db.$transaction(async (tx) => {
+    await tx.depense.delete({ where: { id: depense.id } });
+    await tracer(tx, {
+      institutId: institut.id,
+      auteurId: membre.utilisateurId,
+      action: "DEPENSE_SUPPRIMEE",
+      entite: "Depense",
+      entiteId: depense.id,
+      avant: {
+        montant: depense.montant,
+        categorie: depense.categorie,
+        description: depense.description,
+        mode: depense.mode,
+        date: depense.date.toISOString(),
+      },
+    });
+  });
+
+  await flash(`Dépense de ${formatFcfa(depense.montant)} supprimée.`);
+  revalidatePath("/expenses");
+  revalidatePath("/reports");
+  revalidatePath("/dashboard");
   return { erreur: null };
 }

@@ -26,7 +26,13 @@ import { TYPES_DOCUMENT } from "@/lib/documents";
 import DocumentForm from "./document-form";
 import PortalAccessPanel from "./portal-access-panel";
 import ConfirmAction from "@/components/ui/confirm-action";
-import { declarerAbandon, reactiverInscription, restaurerApprenant, supprimerInscription } from "./student-actions";
+import {
+  declarerAbandon,
+  reactiverInscription,
+  restaurerApprenant,
+  supprimerApprenant,
+  supprimerInscription,
+} from "./student-actions";
 
 type StudentPageProps = {
   params: Promise<{ id: string }>;
@@ -169,6 +175,17 @@ export default async function StudentPage({ params }: StudentPageProps) {
               message="Restaurer cette fiche dans la liste ?"
               labelConfirmer="Oui, restaurer"
               ton="neutre"
+              taille="petite"
+            />
+          )}
+          {membre.role === "DIRECTEUR" && (
+            <ConfirmAction
+              action={supprimerApprenant}
+              champs={{ id: apprenant.id }}
+              label="Supprimer"
+              icone={<Trash2 size={16} aria-hidden="true" />}
+              message={"Supprimer définitivement cette fiche et tout son historique (inscriptions, paiements, notes) ? La caisse et les rapports seront recalculés. Impossible à annuler."}
+              labelConfirmer="Oui, tout supprimer"
               taille="petite"
             />
           )}
@@ -369,17 +386,19 @@ export default async function StudentPage({ params }: StudentPageProps) {
                       taille="petite"
                     />
                   )}
-                  {inscription.echeances.every((e) => e.montantPaye === 0) && inscription._count.notes === 0 && (
                     <ConfirmAction
                       action={supprimerInscription}
                       champs={{ id: inscription.id }}
                       label="Supprimer l'inscription"
                       icone={<Trash2 size={16} aria-hidden="true" />}
-                      message="Supprimer cette inscription et son échéancier ? À utiliser seulement pour une inscription faite par erreur. Impossible si elle a déjà un paiement, une relance, un appel ou une note."
+                      message={
+                        inscription.echeances.some((e) => e.montantPaye > 0) || inscription._count.notes > 0
+                          ? "Supprimer définitivement cette inscription ET ses paiements, échéances, notes et présences ? Le solde de l'apprenant et la caisse seront recalculés. Impossible à annuler."
+                          : "Supprimer définitivement cette inscription et son échéancier ?"
+                      }
                       labelConfirmer="Oui, supprimer"
                       taille="petite"
                     />
-                  )}
                 </div>
               )}
             </section>

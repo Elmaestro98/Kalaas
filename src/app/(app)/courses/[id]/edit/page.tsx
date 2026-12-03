@@ -64,23 +64,23 @@ export default async function EditCoursePage({ params }: EditCoursePageProps) {
       </div>
 
       <section className="mt-6 rounded-lg border border-danger/30 bg-surface-200 p-5">
-        <h2 className="font-semibold">{historique ? "Archiver la formation" : "Supprimer la formation"}</h2>
+        <h2 className="font-semibold">Supprimer la formation</h2>
         <p className="mt-1 mb-4 text-sm text-ink-muted">
           {historique
-            ? `Cette formation a ${c.sessions} session(s) et ${c.matieres} matière(s). Elle sera archivée : masquée du catalogue, mais son historique (inscriptions, paiements, notes) reste intact. Vous pourrez la restaurer.`
+            ? `Suppression définitive : la formation ET ses ${c.sessions} session(s), toutes leurs inscriptions, échéances, paiements et notes, ainsi que ses ${c.matieres} matière(s), UE et modules seront effacés de la base. Les soldes et la caisse seront recalculés. Action irréversible.`
             : "Cette formation n'a ni session ni programme : elle sera supprimée définitivement."}
         </p>
         <ConfirmAction
           action={supprimerFormation}
           champs={{ id: formation.id }}
-          label={historique ? "Archiver" : "Supprimer"}
+          label="Supprimer"
           icone={<Trash2 size={18} aria-hidden="true" />}
           message={
             historique
-              ? `Archiver « ${formation.intitule} » ? Elle ne sera plus proposée pour ouvrir des sessions.`
+              ? `Supprimer définitivement « ${formation.intitule} » et tout son historique (sessions, inscriptions, paiements, notes) ? Impossible à annuler.`
               : `Supprimer définitivement « ${formation.intitule} » ?`
           }
-          labelConfirmer={historique ? "Oui, archiver" : "Oui, supprimer"}
+          labelConfirmer="Oui, tout supprimer"
         />
       </section>
     </div>

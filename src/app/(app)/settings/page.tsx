@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import { exigerRole } from "@/lib/tenant";
 import { vocabulaire } from "@/lib/etablissement";
 import { formatDate } from "@/lib/format";
@@ -120,6 +121,15 @@ export default async function SettingsPage() {
                       ton="neutre"
                       taille="petite"
                     />
+                    <ConfirmAction
+                      action={supprimerAnneeAcademique}
+                      champs={{ id: a.id }}
+                      label="Supprimer"
+                      icone={<Trash2 size={16} aria-hidden="true" />}
+                      message={`Supprimer définitivement l'année ${a.libelle} et ses ${a._count.sessions} session(s), avec inscriptions, paiements et notes ? Impossible à annuler.`}
+                      labelConfirmer="Oui, tout supprimer"
+                      taille="petite"
+                    />
                   </>
                 ) : a.enCours ? (
                   <Badge ton="success">En cours</Badge>
@@ -145,13 +155,13 @@ export default async function SettingsPage() {
                       <ConfirmAction
                         action={supprimerAnneeAcademique}
                         champs={{ id: a.id }}
-                        label={a._count.sessions > 0 ? "Archiver" : "Supprimer"}
+                        label="Supprimer"
                         message={
                           a._count.sessions > 0
-                            ? `Archiver l'année ${a.libelle} ? Elle ne sera plus proposée pour ouvrir des sessions ; ses sessions et leur historique restent intacts.`
+                            ? `Supprimer définitivement l'année ${a.libelle} ET ses ${a._count.sessions} session(s), avec toutes leurs inscriptions, paiements et notes ? Les soldes et la caisse seront recalculés. Impossible à annuler.`
                             : `Supprimer définitivement l'année ${a.libelle} ? Aucune session n'y est rattachée.`
                         }
-                        labelConfirmer={a._count.sessions > 0 ? "Oui, archiver" : "Oui, supprimer"}
+                        labelConfirmer={a._count.sessions > 0 ? "Oui, tout supprimer" : "Oui, supprimer"}
                         taille="petite"
                       />
                     )}

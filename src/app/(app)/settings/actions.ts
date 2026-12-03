@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { flash } from "@/lib/flash";
 import { exigerRole } from "@/lib/tenant";
 import { tracer } from "@/lib/audit";
+import { bilan, effacerAnnee } from "@/lib/suppression";
 import { dateDuJour } from "@/lib/echeancier";
 import type { EtatAction } from "@/lib/etat-action";
 import { prisma } from "@/lib/prisma";
@@ -576,13 +577,10 @@ export async function modifierAnneeAcademique(
   return { erreurs: {}, erreurGenerale: null, succes: true };
 }
 
-// Supprimée si aucune session n'y est rattachée, sinon archivée. Jamais l'année « en cours ».
+// Suppression définitive : l'année, ses sessions et tout ce qui en dépend. Jamais l'année « en cours ».
 export async function supprimerAnneeAcademique(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
   const { institut, membre, db } = await exigerRole("DIRECTEUR");
-  const annee = await db.anneeAcademique.findFirst({
-    where: { id: String(formData.get("id") ?? ""), archiveLe: null },
-    include: { _count: { select: { sessions: true } } },
-  });
+  const annee = await db.anneeAcademique.findFirst({ where: { id: String(formData.get("id") ?? "") } });
   if (!annee) {
     return { erreur: "Année introuvable." };
   }
@@ -590,30 +588,32 @@ export async function supprimerAnneeAcademique(_etat: EtatAction, formData: Form
     return { erreur: "C'est l'année en cours : définissez d'abord une autre année comme année en cours." };
   }
 
-  const historique = annee._count.sessions > 0;
+  let resultat;
   try {
-    await db.$transaction(async (tx) => {
-      if (historique) {
-        await tx.anneeAcademique.update({ where: { id: annee.id }, data: { archiveLe: new Date() } });
-      } else {
-        await tx.periodeScolaire.deleteMany({ where: { anneeAcademiqueId: annee.id } });
-        await tx.anneeAcademique.delete({ where: { id: annee.id } });
-      }
-      await tracer(tx, {
-        institutId: institut.id,
-        auteurId: membre.utilisateurId,
-        action: historique ? "ANNEE_ARCHIVEE" : "ANNEE_SUPPRIMEE",
-        entite: "AnneeAcademique",
-        entiteId: annee.id,
-        avant: { libelle: annee.libelle, sessions: annee._count.sessions },
-      });
-    });
+    resultat = await db.$transaction(
+      async (tx) => {
+        const r = await effacerAnnee(tx, annee.id);
+        await tracer(tx, {
+          institutId: institut.id,
+          auteurId: membre.utilisateurId,
+          action: "ANNEE_SUPPRIMEE",
+          entite: "AnneeAcademique",
+          entiteId: annee.id,
+          avant: { libelle: annee.libelle, ...r },
+        });
+        return r;
+      },
+      { maxWait: 10_000, timeout: 120_000 },
+    );
   } catch {
-    return { erreur: "L'opération a échoué. Réessayez." };
+    return { erreur: "La suppression a échoué. Rien n'a été effacé : réessayez." };
   }
 
-  await flash(historique ? `Année ${annee.libelle} archivée.` : `Année ${annee.libelle} supprimée.`);
+  await flash(`Année ${annee.libelle} supprimée définitivement${bilan(resultat)}.`);
   revalidatePath("/settings");
+  revalidatePath("/courses");
+  revalidatePath("/students");
+  revalidatePath("/payments");
   return { erreur: null };
 }
 

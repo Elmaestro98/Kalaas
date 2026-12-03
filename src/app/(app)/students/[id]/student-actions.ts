@@ -9,6 +9,7 @@ import { tracer } from "@/lib/audit";
 import { normaliserTelephone } from "@/lib/telephone";
 import { dateDuJour } from "@/lib/echeancier";
 import { supprimerPhotoApprenant } from "@/lib/photo-apprenants";
+import { bilan, effacerApprenant, effacerInscriptions } from "@/lib/suppression";
 import type { EtatAction } from "@/lib/etat-action";
 
 const MSG_TELEPHONE = "Numéro invalide (ex. 77 123 45 67).";
@@ -121,51 +122,39 @@ export async function modifierApprenant(
   redirect(`/students/${apprenant.id}`);
 }
 
-// Supprime la fiche si elle n'a jamais servi (aucune inscription ni paiement) ; sinon elle est archivée.
-// Refus tant qu'une inscription est active : il faut d'abord déclarer l'abandon.
+// Suppression définitive : la fiche ET tout ce qui lui est lié (inscriptions, échéances, notes, présences,
+// paiements…). Les soldes, la caisse et les rapports sont recalculés ; une trace reste dans le journal d'audit.
 export async function supprimerApprenant(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
   const { institut, membre, db } = await exigerRole("DIRECTEUR");
-  const apprenant = await db.apprenant.findFirst({
-    where: { id: String(formData.get("id") ?? ""), archiveLe: null },
-    include: {
-      _count: { select: { inscriptions: true, paiements: true } },
-      inscriptions: { where: { statut: "ACTIVE" }, select: { id: true } },
-    },
-  });
+  const apprenant = await db.apprenant.findFirst({ where: { id: String(formData.get("id") ?? "") } });
   if (!apprenant) {
     return { erreur: "Fiche introuvable." };
   }
-  if (apprenant.inscriptions.length > 0) {
-    return { erreur: "Une inscription est encore active : déclarez d'abord l'abandon (bouton sur l'inscription concernée)." };
-  }
-
-  const historique = apprenant._count.inscriptions + apprenant._count.paiements > 0;
   const nom = `${apprenant.prenom} ${apprenant.nom}`;
 
+  let resultat;
   try {
-    await db.$transaction(async (tx) => {
-      if (historique) {
-        await tx.apprenant.update({ where: { id: apprenant.id }, data: { archiveLe: new Date() } });
-      } else {
-        await tx.codeActivationApprenant.deleteMany({ where: { apprenantId: apprenant.id } });
-        await tx.accesApprenant.deleteMany({ where: { apprenantId: apprenant.id } });
-        await tx.apprenant.delete({ where: { id: apprenant.id } });
-      }
-      await tracer(tx, {
-        institutId: institut.id,
-        auteurId: membre.utilisateurId,
-        action: historique ? "APPRENANT_ARCHIVE" : "APPRENANT_SUPPRIME",
-        entite: "Apprenant",
-        entiteId: apprenant.id,
-        avant: { nom, matricule: apprenant.matricule, telephone: apprenant.telephone, ...apprenant._count },
-      });
-    });
+    resultat = await db.$transaction(
+      async (tx) => {
+        const r = await effacerApprenant(tx, apprenant.id);
+        await tracer(tx, {
+          institutId: institut.id,
+          auteurId: membre.utilisateurId,
+          action: "APPRENANT_SUPPRIME",
+          entite: "Apprenant",
+          entiteId: apprenant.id,
+          avant: { nom, matricule: apprenant.matricule, telephone: apprenant.telephone, ...r },
+        });
+        return r;
+      },
+      { maxWait: 10_000, timeout: 60_000 },
+    );
   } catch {
-    return { erreur: "L'opération a échoué. Réessayez dans un instant." };
+    return { erreur: "La suppression a échoué. Rien n'a été effacé : réessayez dans un instant." };
   }
 
-  // La photo d'une fiche supprimée ne sert plus : on la retire du stockage (sans bloquer si ça échoue)
-  if (!historique && apprenant.photoStoragePath) {
+  // La photo ne sert plus : on la retire du stockage (sans bloquer si ça échoue)
+  if (apprenant.photoStoragePath) {
     try {
       await supprimerPhotoApprenant(apprenant.photoStoragePath);
     } catch (e) {
@@ -173,8 +162,11 @@ export async function supprimerApprenant(_etat: EtatAction, formData: FormData):
     }
   }
 
-  await flash(historique ? `${nom} archivé(e) : son historique est conservé.` : `${nom} supprimé(e).`);
+  await flash(`${nom} supprimé(e) définitivement${bilan(resultat)}.`);
   revalidatePath("/students");
+  revalidatePath("/payments");
+  revalidatePath("/unpaid");
+  revalidatePath("/dashboard");
   redirect("/students");
 }
 
@@ -291,75 +283,58 @@ export async function reactiverInscription(_etat: EtatAction, formData: FormData
   return { erreur: null };
 }
 
-// Supprime une inscription faite par erreur, seulement si elle n'a encore rien produit :
-// ni paiement, ni relance, ni présence, ni note, ni document, ni réinscription qui la suit.
+// Suppression définitive d'une inscription et de tout ce qu'elle a produit (échéances, paiements,
+// relances, présences, notes, documents). Le solde de l'apprenant est recalculé.
 export async function supprimerInscription(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
   const { institut, membre, db } = await exigerRole("DIRECTEUR");
   const inscription = await db.inscription.findFirst({
     where: { id: String(formData.get("id") ?? "") },
-    include: {
-      session: { select: { nom: true } },
-      precedente: { select: { id: true, statut: true } },
-      _count: {
-        select: {
-          presences: true,
-          notes: true,
-          documents: true,
-          appreciations: true,
-          conseils: true,
-          acquisitions: true,
-          reclamations: true,
-          suivantes: true,
-        },
-      },
-    },
+    include: { session: { select: { nom: true } }, precedente: { select: { id: true, statut: true } } },
   });
   if (!inscription) {
     return { erreur: "Inscription introuvable." };
   }
 
-  const [paiements, relances] = await Promise.all([
-    db.paiementEcheance.count({ where: { echeance: { inscriptionId: inscription.id } } }),
-    db.relance.count({ where: { echeance: { inscriptionId: inscription.id } } }),
-  ]);
-  const c = inscription._count;
-  const historique =
-    paiements + relances + c.presences + c.notes + c.documents + c.appreciations + c.conseils + c.acquisitions + c.reclamations + c.suivantes;
-  if (historique > 0) {
-    return {
-      erreur:
-        "Cette inscription a déjà un historique (paiement, relance, appel, note, document ou réinscription) : elle ne peut pas être supprimée. Déclarez plutôt l'abandon.",
-    };
+  let resultat;
+  try {
+    resultat = await db.$transaction(
+      async (tx) => {
+        const r = await effacerInscriptions(tx, [inscription.id]);
+        // Une réinscription avait clôturé l'année précédente : on la rouvre
+        if (inscription.precedente?.statut === "TERMINEE" && inscription.type !== "NOUVELLE") {
+          await tx.inscription.update({
+            where: { id: inscription.precedente.id },
+            data: { statut: "ACTIVE", dateSortie: null },
+          });
+        }
+        await tracer(tx, {
+          institutId: institut.id,
+          auteurId: membre.utilisateurId,
+          action: "INSCRIPTION_SUPPRIMEE",
+          entite: "Inscription",
+          entiteId: inscription.id,
+          avant: {
+            apprenantId: inscription.apprenantId,
+            session: inscription.session.nom,
+            type: inscription.type,
+            date: inscription.date.toISOString(),
+            paiements: r.paiements,
+            montant: r.montant,
+          },
+        });
+        return r;
+      },
+      { maxWait: 10_000, timeout: 60_000 },
+    );
+  } catch {
+    return { erreur: "La suppression a échoué. Rien n'a été effacé : réessayez dans un instant." };
   }
 
-  await db.$transaction(async (tx) => {
-    await tx.echeance.deleteMany({ where: { inscriptionId: inscription.id } });
-    await tx.inscription.delete({ where: { id: inscription.id } });
-    // Une réinscription avait clôturé l'année précédente : on la rouvre
-    if (inscription.precedente?.statut === "TERMINEE" && inscription.type !== "NOUVELLE") {
-      await tx.inscription.update({
-        where: { id: inscription.precedente.id },
-        data: { statut: "ACTIVE", dateSortie: null },
-      });
-    }
-    await tracer(tx, {
-      institutId: institut.id,
-      auteurId: membre.utilisateurId,
-      action: "INSCRIPTION_SUPPRIMEE",
-      entite: "Inscription",
-      entiteId: inscription.id,
-      avant: {
-        apprenantId: inscription.apprenantId,
-        session: inscription.session.nom,
-        type: inscription.type,
-        date: inscription.date.toISOString(),
-      },
-    });
-  });
-
-  await flash("Inscription supprimée.");
+  await flash(`Inscription supprimée${bilan({ ...resultat, inscriptions: 0 })}.`);
   revalidatePath(`/students/${inscription.apprenantId}`);
   revalidatePath("/students");
   revalidatePath("/courses");
+  revalidatePath("/payments");
+  revalidatePath("/unpaid");
   return { erreur: null };
 }

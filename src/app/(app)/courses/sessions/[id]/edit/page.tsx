@@ -84,21 +84,23 @@ export default async function EditSessionPage({ params }: EditSessionPageProps) 
       </div>
 
       <section className="mt-6 rounded-lg border border-danger/30 bg-surface-200 p-5">
-        <h2 className="font-semibold">{historique ? `Archiver la ${mot}` : `Supprimer la ${mot}`}</h2>
+        <h2 className="font-semibold">Supprimer la {mot}</h2>
         <p className="mt-1 mb-4 text-sm text-ink-muted">
-          {actifs > 0
-            ? `${actifs} inscription(s) encore active(s) : l'archivage sera possible quand plus personne n'y sera inscrit (abandon déclaré ou session terminée).`
-            : historique
-              ? `Cette ${mot} a un historique (inscriptions, appels, notes ou emploi du temps). Elle sera archivée : masquée des listes, mais rien n'est effacé. Vous pourrez la restaurer.`
-              : `Cette ${mot} est vide : elle sera supprimée définitivement.`}
+          {historique
+            ? `Suppression définitive : la ${mot} ET ses ${session._count.inscriptions} inscription(s) (${actifs} active(s)), leurs échéances, paiements, notes, appels et l'emploi du temps seront effacés de la base. Les soldes et la caisse seront recalculés. Action irréversible.`
+            : `Cette ${mot} est vide : elle sera supprimée définitivement.`}
         </p>
         <ConfirmAction
           action={supprimerSession}
           champs={{ id: session.id }}
-          label={historique ? "Archiver" : "Supprimer"}
+          label="Supprimer"
           icone={<Trash2 size={18} aria-hidden="true" />}
-          message={historique ? `Archiver « ${session.nom} » ?` : `Supprimer définitivement « ${session.nom} » ?`}
-          labelConfirmer={historique ? "Oui, archiver" : "Oui, supprimer"}
+          message={
+            historique
+              ? `Supprimer définitivement « ${session.nom} » et tout son historique (inscriptions, paiements, notes) ? Impossible à annuler.`
+              : `Supprimer définitivement « ${session.nom} » ?`
+          }
+          labelConfirmer="Oui, tout supprimer"
         />
       </section>
     </div>

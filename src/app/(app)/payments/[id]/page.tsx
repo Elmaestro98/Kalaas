@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CheckCircle2, Download, MessageCircle, Plus } from "lucide-react";
+import { CheckCircle2, Download, MessageCircle, Plus, Trash2 } from "lucide-react";
 import { exigerRole } from "@/lib/tenant";
 import { formatDate, formatFcfa, formatNombre } from "@/lib/format";
 import { nombreEnLettres } from "@/lib/lettres";
@@ -10,6 +10,8 @@ import { LABEL_MODE, peutAnnulerPaiement } from "@/lib/paiements";
 import Badge from "@/components/ui/badge";
 import PrintButton from "./print-button";
 import CancelForm from "./cancel-form";
+import ConfirmAction from "@/components/ui/confirm-action";
+import { supprimerPaiement } from "../actions";
 
 type PaymentPageProps = {
   params: Promise<{ id: string }>;
@@ -288,6 +290,17 @@ export default async function PaymentPage({ params, searchParams }: PaymentPageP
               <CancelForm paiementId={paiement.id} />
             </div>
           )
+        )}
+        {membre.role === "DIRECTEUR" && (
+          <ConfirmAction
+            action={supprimerPaiement}
+            champs={{ id: paiement.id }}
+            label="Supprimer le paiement"
+            icone={<Trash2 size={16} aria-hidden="true" />}
+            message={`Supprimer définitivement le reçu ${paiement.numeroRecu} (${formatFcfa(paiement.montant)}) ? Il disparaît de la base : le solde de ${apprenant.prenom}, la caisse et les rapports seront recalculés. Impossible à annuler.`}
+            labelConfirmer="Oui, supprimer"
+            taille="petite"
+          />
         )}
       </div>
     </div>

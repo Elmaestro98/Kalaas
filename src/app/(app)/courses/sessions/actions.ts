@@ -6,6 +6,7 @@ import { flash } from "@/lib/flash";
 import { redirect } from "next/navigation";
 import { exigerRole } from "@/lib/tenant";
 import { tracer } from "@/lib/audit";
+import { bilan, effacerSessions } from "@/lib/suppression";
 import type { EtatAction } from "@/lib/etat-action";
 import { estScolaire } from "@/lib/lmd";
 
@@ -230,60 +231,40 @@ export async function modifierSession(
   redirect("/courses");
 }
 
-// Supprime la session si elle est vide ; sinon elle est archivée (masquée, restaurable).
-// Refus tant qu'il reste des inscrits actifs : il faut d'abord déclarer leur abandon ou les réinscrire ailleurs.
+/// Suppression définitive : la session, ses inscriptions (et leurs paiements), évaluations, appels, emploi du temps.
 export async function supprimerSession(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
   const { institut, membre, db } = await exigerRole("DIRECTEUR");
-  const session = await db.session.findFirst({
-    where: { id: String(formData.get("id") ?? ""), archiveLe: null },
-    include: {
-      _count: {
-        select: {
-          inscriptions: true,
-          seances: true,
-          pointages: true,
-          creneaux: true,
-          affectations: true,
-          evaluations: true,
-        },
-      },
-    },
-  });
+  const session = await db.session.findFirst({ where: { id: String(formData.get("id") ?? "") } });
   if (!session) {
     return { erreur: "Session introuvable." };
   }
 
-  const actifs = await db.inscription.count({ where: { sessionId: session.id, statut: "ACTIVE" } });
-  if (actifs > 0) {
-    return {
-      erreur: `Impossible : ${actifs} inscription${actifs > 1 ? "s sont" : " est"} encore active${actifs > 1 ? "s" : ""}. Déclarez d'abord l'abandon depuis la fiche de chaque apprenant, ou attendez la fin de la session.`,
-    };
-  }
-
-  const historique = Object.values(session._count).some((n) => n > 0);
-
+  let resultat;
   try {
-    await db.$transaction(async (tx) => {
-      if (historique) {
-        await tx.session.update({ where: { id: session.id }, data: { archiveLe: new Date() } });
-      } else {
-        await tx.session.delete({ where: { id: session.id } });
-      }
-      await tracer(tx, {
-        institutId: institut.id,
-        auteurId: membre.utilisateurId,
-        action: historique ? "SESSION_ARCHIVEE" : "SESSION_SUPPRIMEE",
-        entite: "Session",
-        entiteId: session.id,
-        avant: { nom: session.nom, ...session._count },
-      });
-    });
+    resultat = await db.$transaction(
+      async (tx) => {
+        const r = await effacerSessions(tx, [session.id]);
+        await tracer(tx, {
+          institutId: institut.id,
+          auteurId: membre.utilisateurId,
+          action: "SESSION_SUPPRIMEE",
+          entite: "Session",
+          entiteId: session.id,
+          avant: { nom: session.nom, ...r },
+        });
+        return r;
+      },
+      { maxWait: 10_000, timeout: 120_000 },
+    );
   } catch {
-    return { erreur: "L'opération a échoué. Réessayez dans un instant." };
+    return { erreur: "La suppression a échoué. Rien n'a été effacé : réessayez dans un instant." };
   }
 
-  await flash(historique ? "Session archivée : son historique est conservé." : "Session supprimée.");
+  await flash(`Session supprimée définitivement${bilan({ ...resultat, sessions: 0 })}.`);
   revalidatePath("/courses");
+  revalidatePath("/students");
+  revalidatePath("/payments");
+  revalidatePath("/unpaid");
   redirect("/courses");
 }
 

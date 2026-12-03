@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { exigerRole } from "@/lib/tenant";
 import { formatDate, formatFcfa } from "@/lib/format";
 import { lireMois } from "@/lib/heures-donnees";
@@ -7,6 +7,8 @@ import { CATEGORIES_DEPENSE, LABEL_CATEGORIE } from "@/lib/depenses";
 import { LABEL_MODE, TON_MODE } from "@/lib/paiements";
 import Badge from "@/components/ui/badge";
 import CancelExpense from "./cancel-expense";
+import ConfirmAction from "@/components/ui/confirm-action";
+import { supprimerDepense } from "./actions";
 
 type ExpensesPageProps = {
   searchParams: Promise<{ mois?: string }>;
@@ -133,6 +135,17 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps) 
                   <span className="text-xs text-ink-muted" title="La caisse de ce jour est clôturée">
                     Caisse clôturée
                   </span>
+                )}
+                {estDirecteur && (
+                  <ConfirmAction
+                    action={supprimerDepense}
+                    champs={{ id: d.id }}
+                    label="Supprimer"
+                    icone={<Trash2 size={14} aria-hidden="true" />}
+                    message={`Supprimer définitivement la dépense « ${d.description} » (${formatFcfa(d.montant)}) ? La caisse et les rapports seront recalculés. Impossible à annuler.`}
+                    labelConfirmer="Oui, supprimer"
+                    taille="petite"
+                  />
                 )}
               </div>
               {d.annuleeLe && (

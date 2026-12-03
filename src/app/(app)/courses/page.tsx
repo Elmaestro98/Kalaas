@@ -1,13 +1,13 @@
 import Link from "next/link";
-import { Archive, BookOpen, Plus, RotateCcw } from "lucide-react";
+import { Archive, BookOpen, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { exigerRole } from "@/lib/tenant";
 import { CYCLES, ORDRE_CYCLES } from "@/lib/lmd";
 import CourseCard from "./course-card";
 import SessionsList, { type LigneSession } from "./sessions-list";
 import ConfirmAction from "@/components/ui/confirm-action";
 import { formatDate } from "@/lib/format";
-import { restaurerFormation } from "./actions";
-import { restaurerSession } from "./sessions/actions";
+import { restaurerFormation, supprimerFormation } from "./actions";
+import { restaurerSession, supprimerSession } from "./sessions/actions";
 
 export default async function CoursesPage() {
   const { db } = await exigerRole("DIRECTEUR");
@@ -179,6 +179,15 @@ export default async function CoursesPage() {
                   ton="neutre"
                   taille="petite"
                 />
+                <ConfirmAction
+                  action={supprimerFormation}
+                  champs={{ id: f.id }}
+                  label="Supprimer"
+                  icone={<Trash2 size={16} aria-hidden="true" />}
+                  message={`Supprimer définitivement « ${f.intitule} » et tout son historique (sessions, inscriptions, paiements, notes) ? Les soldes et la caisse seront recalculés. Impossible à annuler.`}
+                  labelConfirmer="Oui, tout supprimer"
+                  taille="petite"
+                />
               </li>
             ))}
             {sessionsArchivees.map((s) => (
@@ -197,6 +206,15 @@ export default async function CoursesPage() {
                   message={`Restaurer « ${s.nom} » ?`}
                   labelConfirmer="Oui, restaurer"
                   ton="neutre"
+                  taille="petite"
+                />
+                <ConfirmAction
+                  action={supprimerSession}
+                  champs={{ id: s.id }}
+                  label="Supprimer"
+                  icone={<Trash2 size={16} aria-hidden="true" />}
+                  message={`Supprimer définitivement « ${s.nom} » et tout son historique (inscriptions, paiements, notes) ? Les soldes et la caisse seront recalculés. Impossible à annuler.`}
+                  labelConfirmer="Oui, tout supprimer"
                   taille="petite"
                 />
               </li>

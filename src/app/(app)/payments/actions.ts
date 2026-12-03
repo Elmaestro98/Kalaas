@@ -6,6 +6,9 @@ import { revalidatePath } from "next/cache";
 import { flash } from "@/lib/flash";
 import { redirect } from "next/navigation";
 import { exigerRole } from "@/lib/tenant";
+import type { EtatAction } from "@/lib/etat-action";
+import { effacerPaiements } from "@/lib/suppression";
+import { tracer } from "@/lib/audit";
 import { prochainNumeroRecu } from "@/lib/recus";
 import { caisseCloturee } from "@/lib/caisse";
 import { dateDuJour } from "@/lib/echeancier";
@@ -291,4 +294,51 @@ export async function annulerPaiement(
   revalidatePath("/students");
   revalidatePath("/dashboard");
   return { erreur: null };
+}
+
+// ─── Supprimer un paiement (définitif, directeur uniquement) ───
+// Le montant est retiré des échéances qu'il réglait : le solde de l'apprenant, la caisse et les rapports
+// sont recalculés. Une trace (n° de reçu, montant, mode) reste dans le journal d'audit.
+export async function supprimerPaiement(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
+  const { institut, membre, db } = await exigerRole("DIRECTEUR");
+  const paiement = await db.paiement.findFirst({
+    where: { id: String(formData.get("id") ?? "") },
+    select: { id: true, apprenantId: true, numeroRecu: true, montant: true, mode: true, date: true },
+  });
+  if (!paiement) {
+    return { erreur: "Paiement introuvable." };
+  }
+
+  try {
+    await db.$transaction(
+      async (tx) => {
+        await effacerPaiements(tx, [paiement.id]);
+        await tracer(tx, {
+          institutId: institut.id,
+          auteurId: membre.utilisateurId,
+          action: "PAIEMENT_SUPPRIME",
+          entite: "Paiement",
+          entiteId: paiement.id,
+          avant: {
+            numeroRecu: paiement.numeroRecu,
+            montant: paiement.montant,
+            mode: paiement.mode,
+            date: paiement.date.toISOString(),
+            apprenantId: paiement.apprenantId,
+          },
+        });
+      },
+      { maxWait: 10_000, timeout: 30_000 },
+    );
+  } catch {
+    return { erreur: "La suppression a échoué. Rien n'a été effacé : réessayez dans un instant." };
+  }
+
+  await flash(`Paiement ${paiement.numeroRecu} supprimé : le solde a été recalculé.`);
+  revalidatePath("/payments");
+  revalidatePath("/students");
+  revalidatePath("/unpaid");
+  revalidatePath("/reports");
+  revalidatePath("/dashboard");
+  redirect(`/students/${paiement.apprenantId}`);
 }

@@ -6,6 +6,7 @@ import { flash } from "@/lib/flash";
 import { redirect } from "next/navigation";
 import { exigerRole } from "@/lib/tenant";
 import { tracer } from "@/lib/audit";
+import { bilan, effacerFormation } from "@/lib/suppression";
 import type { EtatAction } from "@/lib/etat-action";
 import { CYCLES, aDesNiveaux, codeNiveau, estLmd, estSante, intituleNiveau } from "@/lib/lmd";
 
@@ -242,42 +243,40 @@ export async function modifierFormation(
   redirect(`/courses/${formation.id}`);
 }
 
-// Supprime la formation si rien n'y est rattaché ; sinon elle est archivée (masquée, restaurable)
+// Suppression définitive : la formation, ses sessions, inscriptions, paiements, notes, matières, UE et modules.
 export async function supprimerFormation(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
   const { institut, membre, db } = await exigerRole("DIRECTEUR");
-  const formation = await db.formation.findFirst({
-    where: { id: String(formData.get("id") ?? "") },
-    include: { _count: { select: { sessions: true, matieres: true, unitesEnseignement: true, modulesSante: true } } },
-  });
+  const formation = await db.formation.findFirst({ where: { id: String(formData.get("id") ?? "") } });
   if (!formation) {
     return { erreur: "Formation introuvable." };
   }
 
-  const c = formation._count;
-  const historique = c.sessions + c.matieres + c.unitesEnseignement + c.modulesSante > 0;
-
+  let resultat;
   try {
-    await db.$transaction(async (tx) => {
-      if (historique) {
-        await tx.formation.update({ where: { id: formation.id }, data: { active: false } });
-      } else {
-        await tx.formation.delete({ where: { id: formation.id } });
-      }
-      await tracer(tx, {
-        institutId: institut.id,
-        auteurId: membre.utilisateurId,
-        action: historique ? "FORMATION_ARCHIVEE" : "FORMATION_SUPPRIMEE",
-        entite: "Formation",
-        entiteId: formation.id,
-        avant: { intitule: formation.intitule, sessions: c.sessions, matieres: c.matieres },
-      });
-    });
+    resultat = await db.$transaction(
+      async (tx) => {
+        const r = await effacerFormation(tx, formation.id);
+        await tracer(tx, {
+          institutId: institut.id,
+          auteurId: membre.utilisateurId,
+          action: "FORMATION_SUPPRIMEE",
+          entite: "Formation",
+          entiteId: formation.id,
+          avant: { intitule: formation.intitule, ...r },
+        });
+        return r;
+      },
+      { maxWait: 10_000, timeout: 120_000 },
+    );
   } catch {
-    return { erreur: "L'opération a échoué. Réessayez dans un instant." };
+    return { erreur: "La suppression a échoué. Rien n'a été effacé : réessayez dans un instant." };
   }
 
-  await flash(historique ? "Formation archivée : ses sessions et son historique sont conservés." : "Formation supprimée.");
+  await flash(`Formation supprimée définitivement${bilan(resultat)}.`);
   revalidatePath("/courses");
+  revalidatePath("/students");
+  revalidatePath("/payments");
+  revalidatePath("/unpaid");
   redirect("/courses");
 }
 
