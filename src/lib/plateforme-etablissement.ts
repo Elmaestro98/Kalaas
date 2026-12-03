@@ -120,3 +120,39 @@ export async function listerEtablissements(filtres: { q?: string; statut?: strin
   const filtre = filtres.statut && filtres.statut !== "SUSPENDU" ? filtres.statut : null;
   return filtre ? lignes.filter((l) => l.statut === filtre) : lignes;
 }
+
+// Dernière prolongation de l'abonnement en cours qui n'a pas encore été annulée (null s'il n'y en a pas).
+// Une annulation est notée « ADMIN_PROLONGATION_ANNULEE » avec l'id de la prolongation annulée.
+export async function derniereProlongation(institutId: string) {
+  await exigerSuperAdmin();
+  const abonnement = await prisma.abonnement.findFirst({
+    where: { institutId },
+    orderBy: [{ fin: "desc" }, { createdAt: "desc" }],
+  });
+  if (!abonnement) return null;
+  const [prolongations, annulations] = await Promise.all([
+    prisma.journalAudit.findMany({
+      where: { institutId, action: "ADMIN_ABONNEMENT_PROLONGE", entiteId: abonnement.id },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, avant: true, apres: true, createdAt: true },
+    }),
+    prisma.journalAudit.findMany({
+      where: { institutId, action: "ADMIN_PROLONGATION_ANNULEE", entiteId: abonnement.id },
+      select: { apres: true },
+    }),
+  ]);
+  const annulees = new Set(annulations.map((a) => (a.apres as { journalId?: string } | null)?.journalId));
+  const derniere = prolongations.find((p) => !annulees.has(p.id));
+  if (!derniere) return null;
+  const avant = derniere.avant as { statut: string; fin: string } | null;
+  const apres = derniere.apres as { fin: string; duree?: number; unite?: string; mois?: number };
+  return {
+    journalId: derniere.id,
+    abonnement,
+    le: derniere.createdAt,
+    duree: apres.duree ?? apres.mois ?? null,
+    unite: apres.unite ?? "mois",
+    finApres: new Date(apres.fin),
+    avant: avant ? { statut: avant.statut, fin: new Date(avant.fin) } : null, // null : l'abonnement a été créé par la prolongation
+  };
+}

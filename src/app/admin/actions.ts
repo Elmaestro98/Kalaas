@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { exigerSuperAdmin } from "@/lib/tenant";
 import { tracer } from "@/lib/audit";
 import type { EtatAction } from "@/lib/etat-action";
+import { derniereProlongation } from "@/lib/plateforme-etablissement";
 
 // Actions du super administrateur sur un établissement client.
 // Chacune est notée dans le journal d'audit de l'établissement (auteur = le super administrateur).
@@ -69,38 +70,126 @@ export async function enregistrerAbonnement(_etat: EtatAction, formData: FormDat
   return { erreur: null };
 }
 
-// ─── Prolonger l'abonnement en cours de N mois (et le passer en « Actif ») ───
+// ─── Prolonger l'abonnement d'une durée au choix (jours ou mois) et le passer en « Actif » ───
+// Sans abonnement : on en crée un (offre Essentiel) qui commence aujourd'hui.
 
 export async function prolongerAbonnement(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
   const admin = await exigerSuperAdmin();
   const institutId = String(formData.get("institutId") ?? "");
-  const mois = Number(formData.get("mois"));
-  if (![1, 3, 6, 12].includes(mois)) {
-    return { erreur: "Durée invalide." };
+  // Les boutons rapides envoient « mois » ; la durée libre envoie « duree » + « unite »
+  const rapide = formData.get("mois");
+  const duree = Number(rapide ?? formData.get("duree"));
+  const unite = rapide ? "mois" : String(formData.get("unite") ?? "mois");
+  const max = unite === "jours" ? 730 : 36;
+  if (!Number.isInteger(duree) || duree < 1 || duree > max || (unite !== "jours" && unite !== "mois")) {
+    return { erreur: `Durée invalide : entre 1 et ${max} ${unite === "jours" ? "jours" : "mois"}.` };
+  }
+  const institut = await prisma.institut.findUnique({ where: { id: institutId }, select: { id: true } });
+  if (!institut) {
+    return { erreur: "Établissement introuvable." };
   }
   const actuel = await prisma.abonnement.findFirst({
     where: { institutId },
     orderBy: [{ fin: "desc" }, { createdAt: "desc" }],
   });
-  if (!actuel) {
-    return { erreur: "Aucun abonnement à prolonger : créez-en un d'abord." };
+
+  const maintenant = new Date();
+
+  // « Retirer » : on enlève la durée à la date de fin actuelle (correction d'une prolongation en excès)
+  if (formData.get("sens") === "moins") {
+    if (!actuel) {
+      return { erreur: "Aucun abonnement : rien à retirer." };
+    }
+    const fin = new Date(actuel.fin);
+    if (unite === "jours") fin.setDate(fin.getDate() - duree);
+    else fin.setMonth(fin.getMonth() - duree);
+    if (fin <= actuel.debut) {
+      return { erreur: "Impossible : la date de fin passerait avant le début de l'abonnement." };
+    }
+    // Fin désormais passée : l'abonnement devient « Expiré »
+    const statut = fin < maintenant && actuel.statut !== "ANNULE" ? "EXPIRE" : actuel.statut;
+    await prisma.$transaction(async (tx) => {
+      await tx.abonnement.update({ where: { id: actuel.id }, data: { fin, statut } });
+      await tracer(tx, {
+        institutId,
+        auteurId: admin.id,
+        action: "ADMIN_ABONNEMENT_REDUIT",
+        entite: "Abonnement",
+        entiteId: actuel.id,
+        avant: { statut: actuel.statut, fin: actuel.fin.toISOString() },
+        apres: { statut, fin: fin.toISOString(), duree, unite },
+      });
+    });
+    rafraichir(institutId);
+    return { erreur: null };
   }
 
-  // On repart de la date de fin si elle est à venir, sinon d'aujourd'hui (pas de mois « perdus »)
-  const depart = actuel.fin > new Date() ? actuel.fin : new Date();
+  // Prolonger : on repart de la date de fin si elle est à venir, sinon d'aujourd'hui (pas de jours « perdus »)
+  const depart = actuel && actuel.fin > maintenant ? actuel.fin : maintenant;
   const fin = new Date(depart);
-  fin.setMonth(fin.getMonth() + mois);
+  if (unite === "jours") fin.setDate(fin.getDate() + duree);
+  else fin.setMonth(fin.getMonth() + duree);
 
   await prisma.$transaction(async (tx) => {
-    await tx.abonnement.update({ where: { id: actuel.id }, data: { fin, statut: "ACTIF" } });
+    const abonnement = actuel
+      ? await tx.abonnement.update({ where: { id: actuel.id }, data: { fin, statut: "ACTIF" } })
+      : await tx.abonnement.create({ data: { institutId, offre: "ESSENTIEL", statut: "ACTIF", debut: maintenant, fin } });
     await tracer(tx, {
       institutId,
       auteurId: admin.id,
       action: "ADMIN_ABONNEMENT_PROLONGE",
       entite: "Abonnement",
-      entiteId: actuel.id,
-      avant: { statut: actuel.statut, fin: actuel.fin.toISOString() },
-      apres: { statut: "ACTIF", fin: fin.toISOString(), mois },
+      entiteId: abonnement.id,
+      avant: actuel ? { statut: actuel.statut, fin: actuel.fin.toISOString() } : undefined,
+      apres: { statut: "ACTIF", fin: fin.toISOString(), duree, unite },
+    });
+  });
+
+  rafraichir(institutId);
+  return { erreur: null };
+}
+
+// ─── Annuler la dernière prolongation (en cas de prolongation en excès) ───
+// Remet la date de fin et le statut d'avant ; si la prolongation avait créé l'abonnement, il est supprimé.
+// Plusieurs clics successifs remontent les prolongations une à une.
+
+export async function annulerDerniereProlongation(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
+  const admin = await exigerSuperAdmin();
+  const institutId = String(formData.get("institutId") ?? "");
+  const p = await derniereProlongation(institutId);
+  if (!p) {
+    return { erreur: "Aucune prolongation à annuler." };
+  }
+  // L'abonnement a été modifié autrement depuis (date changée à la main) : on ne devine pas, on laisse corriger à la main
+  if (p.abonnement.fin.getTime() !== p.finApres.getTime()) {
+    return {
+      erreur: "La date de fin a été modifiée depuis cette prolongation : corrigez-la directement dans le champ « Fin » ou avec « Retirer ».",
+    };
+  }
+
+  await prisma.$transaction(async (tx) => {
+    if (p.avant) {
+      await tx.abonnement.update({
+        where: { id: p.abonnement.id },
+        data: {
+          fin: p.avant.fin,
+          statut: p.avant.statut as "ESSAI" | "ACTIF" | "EXPIRE" | "ANNULE",
+        },
+      });
+    } else {
+      await tx.abonnement.delete({ where: { id: p.abonnement.id } });
+    }
+    await tracer(tx, {
+      institutId,
+      auteurId: admin.id,
+      action: "ADMIN_PROLONGATION_ANNULEE",
+      entite: "Abonnement",
+      entiteId: p.abonnement.id,
+      avant: { statut: p.abonnement.statut, fin: p.abonnement.fin.toISOString() },
+      apres: {
+        journalId: p.journalId,
+        ...(p.avant ? { statut: p.avant.statut, fin: p.avant.fin.toISOString() } : { abonnementSupprime: true }),
+      },
     });
   });
 

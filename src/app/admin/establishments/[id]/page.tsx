@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Ban, PlayCircle, UserCheck, UserX } from "lucide-react";
 import { exigerSuperAdmin } from "@/lib/tenant";
-import { chargerEtablissement } from "@/lib/plateforme-etablissement";
+import { chargerEtablissement, derniereProlongation } from "@/lib/plateforme-etablissement";
 import { formatDate, formatNombre } from "@/lib/format";
 import { TYPES_ETABLISSEMENT } from "@/lib/etablissement";
 import Badge, { type TonBadge } from "@/components/ui/badge";
@@ -41,10 +41,19 @@ function Carte({ titre, aide, children, className = "" }: { titre: string; aide?
 export default async function EtablissementPage({ params }: { params: Promise<{ id: string }> }) {
   await exigerSuperAdmin();
   const { id } = await params;
-  const fiche = await chargerEtablissement(id);
+  const [fiche, prolongation] = await Promise.all([chargerEtablissement(id), derniereProlongation(id)]);
   if (!fiche) {
     notFound();
   }
+  // Texte de la dernière prolongation annulable : « + 3 mois le 03/12/2026 » / ce que l'annulation rétablit
+  const derniere = prolongation
+    ? {
+        libelle: `${prolongation.duree ? `+ ${prolongation.duree} ${prolongation.unite}` : "prolongation"} le ${formatDate(prolongation.le)}`,
+        retour: prolongation.avant
+          ? `La date de fin revient au ${formatDate(prolongation.avant.fin)}.`
+          : "L'abonnement créé par cette prolongation sera supprimé.",
+      }
+    : null;
   const { institut, abonnement, membres, chiffres, journal } = fiche;
   const suspendu = institut.statut === "SUSPENDU";
   const expire = abonnement && abonnement.fin < new Date() && abonnement.statut !== "ANNULE";
@@ -102,6 +111,7 @@ export default async function EtablissementPage({ params }: { params: Promise<{ 
                 ? { offre: abonnement.offre, statut: abonnement.statut, debut: jour(abonnement.debut), fin: jour(abonnement.fin) }
                 : null
             }
+            derniere={derniere}
           />
           {institut.abonnements.length > 1 && (
             <details className="mt-5">

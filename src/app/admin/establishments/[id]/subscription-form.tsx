@@ -1,13 +1,16 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { enregistrerAbonnement, prolongerAbonnement } from "../../actions";
+import { annulerDerniereProlongation, enregistrerAbonnement, prolongerAbonnement } from "../../actions";
+import ConfirmAction from "@/components/ui/confirm-action";
 import { ETAT_ACTION_INITIAL } from "@/lib/etat-action";
 import { classeChamp } from "@/components/ui/field";
 
 type Props = {
   institutId: string;
   abonnement: { offre: string; statut: string; debut: string; fin: string } | null;
+  // Dernière prolongation encore annulable (texte prêt à afficher), ou null
+  derniere: { libelle: string; retour: string } | null;
 };
 
 const OFFRES = [
@@ -30,7 +33,7 @@ const dansUnMois = () => {
   return d.toISOString().slice(0, 10);
 };
 
-export default function SubscriptionForm({ institutId, abonnement }: Props) {
+export default function SubscriptionForm({ institutId, abonnement, derniere }: Props) {
   const [etat, envoyer, enCours] = useActionState(enregistrerAbonnement, ETAT_ACTION_INITIAL);
   const [etatProlong, prolonger, enProlong] = useActionState(prolongerAbonnement, ETAT_ACTION_INITIAL);
   const [envoye, setEnvoye] = useState(false);
@@ -45,10 +48,18 @@ export default function SubscriptionForm({ institutId, abonnement }: Props) {
 
   return (
     <div className="space-y-5">
-      {abonnement && (
+      {/* Prolonger : toujours visible (sans abonnement, un abonnement Essentiel est créé à partir d'aujourd'hui) */}
+      <div className="space-y-3 rounded-md bg-surface-100 p-4">
+        <p className="text-sm font-medium">
+          Prolonger la durée{" "}
+          <span className="font-normal text-ink-muted">
+            {abonnement
+              ? `(à partir du ${new Date(abonnement.fin) > new Date() ? new Date(abonnement.fin).toLocaleDateString("fr-FR") : "jour même, l'abonnement étant échu"})`
+              : "(crée un abonnement à partir d'aujourd'hui)"}
+          </span>
+        </p>
         <form action={prolonger} className="flex flex-wrap items-center gap-2">
           <input type="hidden" name="institutId" value={institutId} />
-          <span className="text-sm font-medium">Prolonger de :</span>
           {[1, 3, 6, 12].map((m) => (
             <button
               key={m}
@@ -56,18 +67,71 @@ export default function SubscriptionForm({ institutId, abonnement }: Props) {
               name="mois"
               value={m}
               disabled={enProlong}
-              className="h-9 cursor-pointer rounded-md border border-border px-3 text-sm font-medium hover:bg-surface-100 disabled:opacity-60"
+              className="h-9 cursor-pointer rounded-md border border-border bg-surface-200 px-3 text-sm font-medium hover:bg-surface-100 disabled:opacity-60"
             >
-              {m === 12 ? "1 an" : `${m} mois`}
+              + {m === 12 ? "1 an" : `${m} mois`}
             </button>
           ))}
-          {etatProlong.erreur && (
-            <p role="alert" className="w-full text-sm text-danger">
-              {etatProlong.erreur}
-            </p>
+        </form>
+        <form action={prolonger} className="flex flex-wrap items-center gap-2">
+          <input type="hidden" name="institutId" value={institutId} />
+          <label htmlFor={`duree-${institutId}`} className="text-sm">
+            Durée libre :
+          </label>
+          <input
+            id={`duree-${institutId}`}
+            name="duree"
+            type="number"
+            min={1}
+            max={730}
+            required
+            placeholder="15"
+            className={`${classeChamp()} w-24`}
+          />
+          <select name="unite" defaultValue="jours" aria-label="Unité" className={`${classeChamp()} w-28`}>
+            <option value="jours">jours</option>
+            <option value="mois">mois</option>
+          </select>
+          <button
+            type="submit"
+            name="sens"
+            value="plus"
+            disabled={enProlong}
+            className="h-11 cursor-pointer rounded-md bg-action px-4 text-sm font-medium text-on-action hover:bg-action-hover disabled:opacity-60"
+          >
+            {enProlong ? "…" : "Prolonger"}
+          </button>
+          {abonnement && (
+            <button
+              type="submit"
+              name="sens"
+              value="moins"
+              disabled={enProlong}
+              className="h-11 cursor-pointer rounded-md border border-danger/40 px-4 text-sm font-medium text-danger hover:bg-danger-soft disabled:opacity-60"
+            >
+              Retirer
+            </button>
           )}
         </form>
-      )}
+        {derniere && (
+          <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
+            <p className="min-w-48 flex-1 text-xs text-ink-muted">Dernière prolongation : {derniere.libelle}</p>
+            <ConfirmAction
+              action={annulerDerniereProlongation}
+              champs={{ institutId }}
+              label="Annuler la dernière prolongation"
+              message={`Annuler la prolongation (${derniere.libelle}) ? ${derniere.retour}`}
+              labelConfirmer="Oui, annuler"
+              taille="petite"
+            />
+          </div>
+        )}
+        {etatProlong.erreur && (
+          <p role="alert" className="text-sm text-danger">
+            {etatProlong.erreur}
+          </p>
+        )}
+      </div>
 
       <form action={envoyer} onSubmit={() => setEnvoye(true)} className="grid gap-3 sm:grid-cols-2">
         <input type="hidden" name="institutId" value={institutId} />
