@@ -1,0 +1,20 @@
+/* Console d'administration Kalaas */
+
+/* « Registre » : montants, dates et compteurs en chasse fixe, chiffres alignés */
+.chiffre {
+  font-family: var(--font-chiffres), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* Lien actif du menu latéral : filet or à gauche */
+.admin-nav a[aria-current="page"] {
+  background: rgb(255 255 255 / 0.08);
+  color: #fff;
+  box-shadow: inset 3px 0 0 var(--gold-500);
+}
+
+/* File « À traiter » : liseré d'urgence à gauche de chaque ligne */
+.file-urgence > li {
+  box-shadow: inset 3px 0 0 var(--urgence, transparent);
+}

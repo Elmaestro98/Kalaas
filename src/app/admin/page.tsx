@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { formatDate, formatNombre } from "@/lib/format";
 import { exigerSuperAdmin } from "@/lib/tenant";
 import { TYPES_ETABLISSEMENT } from "@/lib/etablissement";
@@ -8,6 +8,7 @@ import Badge, { type TonBadge } from "@/components/ui/badge";
 import { Barres, Colonnes, Courbe } from "./charts";
 import ATraiter from "./a-traiter";
 import Revenu from "./revenu";
+import { EnTete, Indicateur, Panneau, Segments } from "./ui";
 
 type AdminPageProps = {
   searchParams: Promise<{ periode?: string }>;
@@ -23,7 +24,7 @@ const STATUTS: Record<string, { label: string; ton: TonBadge }> = {
 
 const OFFRES: Record<string, string> = { ESSENTIEL: "Essentiel", PRO: "Pro", PREMIUM: "Premium", CAMPUS: "Campus" };
 
-// « aujourd'hui », « hier », « il y a 5 j », sinon la date
+// « Aujourd'hui », « Hier », « Il y a 5 j », sinon la date
 function depuis(date: Date | null) {
   if (!date) return "Jamais";
   const jours = Math.floor((Date.now() - date.getTime()) / 86_400_000);
@@ -33,22 +34,12 @@ function depuis(date: Date | null) {
   return formatDate(date);
 }
 
-function Carte({ titre, aide, children, className = "" }: { titre: string; aide?: string; children: ReactNode; className?: string }) {
+// Titre de section entre deux blocs de la page
+function Section({ titre, aide }: { titre: string; aide?: string }) {
   return (
-    <section className={`rounded-lg border border-border bg-surface-200 p-5 ${className}`}>
-      <h2 className="font-semibold">{titre}</h2>
-      {aide && <p className="mt-0.5 text-xs text-ink-muted">{aide}</p>}
-      <div className="mt-4">{children}</div>
-    </section>
-  );
-}
-
-function Chiffre({ label, valeur, detail }: { label: string; valeur: string; detail?: string }) {
-  return (
-    <div className="rounded-lg border border-border bg-surface-200 p-5">
-      <p className="text-sm text-ink-muted">{label}</p>
-      <p className="mt-1 text-3xl font-bold">{valeur}</p>
-      {detail && <p className="mt-1 text-xs text-ink-muted">{detail}</p>}
+    <div className="mt-10 mb-4 flex flex-wrap items-baseline gap-x-3">
+      <h2 className="text-lg font-semibold tracking-tight">{titre}</h2>
+      {aide && <p className="text-sm text-ink-muted">{aide}</p>}
     </div>
   );
 }
@@ -62,54 +53,59 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
   const { chiffres } = t;
   const sur = PERIODES_PLATEFORME[periode].label.toLowerCase();
   const suiviVide = t.series.utilisateursActifs.every((p) => p.valeur === 0);
+  const aujourdhui = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
   return (
     <div className="mx-auto max-w-7xl">
-      <h1 className="text-2xl font-semibold lg:text-3xl">Activité de la plateforme</h1>
-      <p className="mt-1 text-ink-muted">Tous les établissements clients de Kalaas, depuis le {formatDate(t.debut)}.</p>
+      <EnTete
+        rubrique="Pilotage"
+        titre="Tableau de bord"
+        resume={
+          <>
+            <span className="first-letter:uppercase">{aujourdhui}</span> · {chiffres.etablissements} établissement
+            {chiffres.etablissements > 1 ? "s" : ""} client{chiffres.etablissements > 1 ? "s" : ""}
+          </>
+        }
+        actions={
+          <Segments
+            label="Période des statistiques"
+            options={(Object.keys(PERIODES_PLATEFORME) as PeriodePlateforme[]).map((p) => ({
+              href: `/admin?periode=${p}`,
+              texte: PERIODES_PLATEFORME[p].label,
+              actif: p === periode,
+            }))}
+          />
+        }
+      />
 
-      {/* Clients qui demandent une action, avec relance WhatsApp / e-mail (indépendant de la période) */}
+      {/* 1. Ce qui demande une action aujourd'hui (indépendant de la période) */}
       <ATraiter />
 
-      {/* Ce que les clients paient à Kalaas (abonnements) */}
+      {/* 2. Ce que les clients paient à Kalaas */}
+      <Section titre="Revenu" aide="Abonnements en cours" />
       <Revenu />
 
-      {/* Filtre de période : il s'applique à tous les chiffres et graphiques de la page */}
-      <nav aria-label="Période" className="mt-5 inline-flex flex-wrap gap-1 rounded-md border border-border bg-surface-200 p-1">
-        {(Object.keys(PERIODES_PLATEFORME) as PeriodePlateforme[]).map((p) => (
-          <Link
-            key={p}
-            href={`/admin?periode=${p}`}
-            aria-current={p === periode ? "page" : undefined}
-            className={`flex h-9 items-center rounded-sm px-4 text-sm ${
-              p === periode ? "bg-navy-900 font-semibold text-white" : "text-ink-muted hover:text-ink"
-            }`}
-          >
-            {PERIODES_PLATEFORME[p].label}
-          </Link>
-        ))}
-      </nav>
-
-      <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-lg bg-navy-900 p-5 text-white">
-          <p className="text-sm text-white/70">Encaissé par les établissements</p>
-          <p className="mt-1 whitespace-nowrap">
-            <span className="text-3xl font-bold text-gold-500">{formatNombre(chiffres.encaisse)}</span>{" "}
-            <span className="text-sm text-white/70">FCFA</span>
-          </p>
-          <p className="mt-1 text-xs text-white/70">{sur}, hors paiements annulés</p>
-        </div>
-        <Chiffre
+      {/* 3. L'utilisation de Kalaas par les établissements, sur la période choisie */}
+      <Section titre="Activité des établissements" aide={`${PERIODES_PLATEFORME[periode].label} · depuis le ${formatDate(t.debut)}`} />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Indicateur
+          vedette
+          label="Encaissé par les écoles"
+          valeur={formatNombre(chiffres.encaisse)}
+          unite="FCFA"
+          detail={`${sur}, hors paiements annulés`}
+        />
+        <Indicateur
           label="Établissements actifs"
-          valeur={`${chiffres.etablissementsActifs} / ${chiffres.etablissements}`}
+          valeur={`${chiffres.etablissementsActifs}/${chiffres.etablissements}`}
           detail={`${chiffres.nouveauxEtablissements} nouveau${chiffres.nouveauxEtablissements > 1 ? "x" : ""} sur la période`}
         />
-        <Chiffre
+        <Indicateur
           label="Utilisateurs actifs"
           valeur={formatNombre(chiffres.utilisateursActifs)}
           detail={`dont ${chiffres.actifsAujourdhui} aujourd'hui`}
         />
-        <Chiffre
+        <Indicateur
           label="Inscriptions"
           valeur={formatNombre(chiffres.inscriptions)}
           detail={`${formatNombre(chiffres.elevesActifs)} inscrits actifs au total`}
@@ -117,7 +113,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Carte titre="Utilisateurs actifs" aide="Personnes ayant utilisé Kalaas, par intervalle">
+        <Panneau titre="Utilisateurs actifs" aide="Personnes ayant utilisé Kalaas, par intervalle">
           {suiviVide ? (
             <p className="rounded-md bg-surface-100 p-6 text-center text-sm text-ink-muted">
               Le suivi des connexions vient de démarrer : la courbe se remplira au fil des visites de vos clients.
@@ -125,50 +121,63 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
           ) : (
             <Courbe points={t.series.utilisateursActifs} pas={t.pas} titre="Utilisateurs actifs" unite="utilisateurs" />
           )}
-        </Carte>
-        <Carte titre="Fonctions utilisées" aide={`Nombre d'actions ${sur}, tous établissements confondus`}>
+        </Panneau>
+        <Panneau titre="Fonctions utilisées" aide={`Nombre d'actions ${sur}, tous établissements confondus`}>
           <Barres elements={t.modules} titre="Fonctions utilisées" />
-        </Carte>
-        <Carte titre="Encaissements" aide="Montants encaissés par les établissements (FCFA)">
+        </Panneau>
+        <Panneau titre="Encaissements" aide="Montants encaissés par les établissements (FCFA)">
           <Colonnes points={t.series.encaissements} pas={t.pas} titre="Encaissements" unite="FCFA" />
-        </Carte>
-        <Carte titre="Inscriptions" aide="Nouvelles inscriptions et réinscriptions">
+        </Panneau>
+        <Panneau titre="Inscriptions" aide="Nouvelles inscriptions et réinscriptions">
           <Colonnes points={t.series.inscriptions} pas={t.pas} titre="Inscriptions" unite="inscriptions" />
-        </Carte>
+        </Panneau>
       </div>
 
-      <Carte titre="Abonnements" className="mt-4">
-        <ul className="flex flex-wrap gap-3">
-          {Object.entries(t.statutsAbonnement).map(([statut, nombre]) => (
-            <li key={statut} className="flex items-center gap-2 rounded-md border border-border px-3 py-2">
-              <Badge ton={STATUTS[statut].ton}>{STATUTS[statut].label}</Badge>
-              <span className="text-lg font-bold">{nombre}</span>
-            </li>
-          ))}
-        </ul>
-      </Carte>
+      {/* 4. Les clients */}
+      <Section titre="Clients" aide={`Les plus actifs en premier · chiffres ${sur}`} />
+      <div className="mb-4 flex flex-wrap gap-2">
+        {Object.entries(t.statutsAbonnement).map(([statut, nombre]) => (
+          <span
+            key={statut}
+            className="inline-flex items-center gap-2 rounded-md border border-border bg-surface-200 py-1 pr-3 pl-1.5"
+          >
+            <Badge ton={STATUTS[statut].ton}>{STATUTS[statut].label}</Badge>
+            <span className="chiffre text-sm font-semibold">{nombre}</span>
+          </span>
+        ))}
+      </div>
 
-      <Carte titre="Établissements" aide={`Les plus actifs en premier · chiffres ${sur}`} className="mt-4">
-        <div className="-mx-5 overflow-x-auto">
+      <Panneau
+        titre="Établissements"
+        aide="Cliquez sur un nom pour gérer l'abonnement, l'équipe et l'accès"
+        action={
+          <Link href="/admin/establishments" className="inline-flex items-center gap-1 text-sm font-medium text-ink hover:underline">
+            Tous les établissements
+            <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        }
+        sansMarge
+      >
+        <div className="overflow-x-auto">
           <table className="w-full min-w-[60rem] text-sm">
-            <thead className="bg-surface-100 text-left text-xs text-ink-muted">
+            <thead className="border-y border-border bg-surface-100 text-left text-[0.7rem] tracking-wider text-ink-muted uppercase">
               <tr>
-                <th scope="col" className="px-5 py-2 font-semibold">Établissement</th>
-                <th scope="col" className="px-3 py-2 font-semibold">Directeur</th>
-                <th scope="col" className="px-3 py-2 font-semibold">Abonnement</th>
-                <th scope="col" className="px-3 py-2 text-right font-semibold">Membres</th>
-                <th scope="col" className="px-3 py-2 text-right font-semibold">Inscrits</th>
-                <th scope="col" className="px-3 py-2 text-right font-semibold">Actifs</th>
-                <th scope="col" className="px-3 py-2 text-right font-semibold">Actions</th>
-                <th scope="col" className="px-3 py-2 text-right font-semibold">Encaissé</th>
-                <th scope="col" className="px-5 py-2 font-semibold">Dernière activité</th>
+                <th scope="col" className="px-5 py-2.5 font-semibold">Établissement</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">Directeur</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">Abonnement</th>
+                <th scope="col" className="px-3 py-2.5 text-right font-semibold">Membres</th>
+                <th scope="col" className="px-3 py-2.5 text-right font-semibold">Inscrits</th>
+                <th scope="col" className="px-3 py-2.5 text-right font-semibold">Actifs</th>
+                <th scope="col" className="px-3 py-2.5 text-right font-semibold">Actions</th>
+                <th scope="col" className="px-3 py-2.5 text-right font-semibold">Encaissé</th>
+                <th scope="col" className="px-5 py-2.5 font-semibold">Dernière activité</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {t.etablissements.map((e) => {
                 const statut = STATUTS[e.abonnement?.statut ?? "AUCUN"];
                 return (
-                  <tr key={e.id}>
+                  <tr key={e.id} className="transition-colors hover:bg-surface-100/70">
                     <th scope="row" className="px-5 py-3 text-left font-medium">
                       <Link href={`/admin/establishments/${e.id}`} className="text-ink hover:underline">
                         {e.nom}
@@ -180,7 +189,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
                       )}
                       <span className="block text-xs font-normal text-ink-muted">
                         {TYPES_ETABLISSEMENT[e.type as keyof typeof TYPES_ETABLISSEMENT].label}
-                        {e.ville && ` · ${e.ville}`} · depuis le {formatDate(e.creeLe)}
+                        {e.ville && ` · ${e.ville}`}
                       </span>
                     </th>
                     <td className="px-3 py-3">
@@ -197,15 +206,15 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
                       <Badge ton={statut.ton}>{statut.label}</Badge>
                       {e.abonnement && (
                         <span className="block text-xs text-ink-muted">
-                          {OFFRES[e.abonnement.offre]} · fin le {formatDate(e.abonnement.fin)}
+                          {OFFRES[e.abonnement.offre]} · fin <span className="chiffre">{formatDate(e.abonnement.fin)}</span>
                         </span>
                       )}
                     </td>
-                    <td className="px-3 py-3 text-right tabular-nums">{e.membres}</td>
-                    <td className="px-3 py-3 text-right tabular-nums">{formatNombre(e.eleves)}</td>
-                    <td className="px-3 py-3 text-right tabular-nums">{e.utilisateursActifs}</td>
-                    <td className="px-3 py-3 text-right tabular-nums">{formatNombre(e.actions)}</td>
-                    <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums">{formatNombre(e.encaisse)} FCFA</td>
+                    <td className="chiffre px-3 py-3 text-right">{e.membres}</td>
+                    <td className="chiffre px-3 py-3 text-right">{formatNombre(e.eleves)}</td>
+                    <td className="chiffre px-3 py-3 text-right">{e.utilisateursActifs}</td>
+                    <td className="chiffre px-3 py-3 text-right">{formatNombre(e.actions)}</td>
+                    <td className="chiffre px-3 py-3 text-right whitespace-nowrap">{formatNombre(e.encaisse)}</td>
                     <td className={`px-5 py-3 whitespace-nowrap ${e.derniereActivite ? "" : "text-ink-muted"}`}>
                       {depuis(e.derniereActivite)}
                     </td>
@@ -215,7 +224,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
             </tbody>
           </table>
         </div>
-      </Carte>
+      </Panneau>
     </div>
   );
 }

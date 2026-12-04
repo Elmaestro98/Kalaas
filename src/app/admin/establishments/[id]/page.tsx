@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Ban, PlayCircle, UserCheck, UserX } from "lucide-react";
@@ -11,6 +10,7 @@ import Badge, { type TonBadge } from "@/components/ui/badge";
 import ConfirmAction from "@/components/ui/confirm-action";
 import { basculerMembre, reactiverEtablissement, suspendreEtablissement } from "../../actions";
 import SubscriptionForm from "./subscription-form";
+import { EnTete, Indicateur, Panneau as Carte } from "../../ui";
 
 const STATUTS: Record<string, { label: string; ton: TonBadge }> = {
   ESSAI: { label: "Essai", ton: "info" },
@@ -23,21 +23,32 @@ const ROLES: Record<string, string> = { DIRECTEUR: "Directeur", CAISSIER: "Caiss
 
 const jour = (d: Date) => d.toISOString().slice(0, 10);
 
-// « ADMIN_ABONNEMENT_PROLONGE » → « Admin abonnement prolonge »
+// Libellés lisibles des actions du journal ; à défaut « PAIEMENT_SUPPRIME » → « Paiement supprime »
+const ACTIONS: Record<string, string> = {
+  ADMIN_ABONNEMENT_MODIFIE: "Abonnement modifié par Kalaas",
+  ADMIN_ABONNEMENT_PROLONGE: "Abonnement prolongé par Kalaas",
+  ADMIN_ABONNEMENT_REDUIT: "Durée d'abonnement réduite par Kalaas",
+  ADMIN_PROLONGATION_ANNULEE: "Prolongation annulée par Kalaas",
+  ADMIN_ETABLISSEMENT_SUSPENDU: "Établissement suspendu",
+  ADMIN_ETABLISSEMENT_REACTIVE: "Établissement réactivé",
+  ADMIN_MEMBRE_DESACTIVE: "Membre désactivé par Kalaas",
+  ADMIN_MEMBRE_REACTIVE: "Membre réactivé par Kalaas",
+  ADMIN_RELANCE: "Relance envoyée",
+  IMPORT_NOTES: "Import de notes",
+  IMPORT_PROGRAMME: "Import des UE et matières",
+  PAIEMENT_ANNULE: "Paiement annulé",
+  PAIEMENT_SUPPRIME: "Paiement supprimé",
+  DEPENSE_SUPPRIMEE: "Dépense supprimée",
+  APPRENANT_SUPPRIME: "Apprenant supprimé",
+  INSCRIPTION_SUPPRIMEE: "Inscription supprimée",
+  SESSION_SUPPRIMEE: "Session supprimée",
+  FORMATION_SUPPRIMEE: "Formation supprimée",
+};
 const lisible = (action: string) => {
+  if (ACTIONS[action]) return ACTIONS[action];
   const t = action.toLowerCase().replace(/_/g, " ");
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
-
-function Carte({ titre, aide, children, className = "" }: { titre: string; aide?: string; children: ReactNode; className?: string }) {
-  return (
-    <section className={`rounded-lg border border-border bg-surface-200 p-5 ${className}`}>
-      <h2 className="font-semibold">{titre}</h2>
-      {aide && <p className="mt-0.5 text-xs text-ink-muted">{aide}</p>}
-      <div className="mt-4">{children}</div>
-    </section>
-  );
-}
 
 export default async function EtablissementPage({ params }: { params: Promise<{ id: string }> }) {
   await exigerSuperAdmin();
@@ -62,37 +73,58 @@ export default async function EtablissementPage({ params }: { params: Promise<{ 
 
   return (
     <div className="mx-auto max-w-6xl">
-      <Link href="/admin/establishments" className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink">
+      <Link
+        href="/admin/establishments"
+        className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink"
+      >
         <ArrowLeft size={16} aria-hidden="true" />
         Établissements
       </Link>
 
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold lg:text-3xl">{institut.nom}</h1>
-        {suspendu ? <Badge ton="danger">Suspendu</Badge> : <Badge ton="success">Accès ouvert</Badge>}
-        {statut && <Badge ton={statut.ton}>{statut.label}</Badge>}
-      </div>
-      <p className="mt-1 text-sm text-ink-muted">
-        {TYPES_ETABLISSEMENT[institut.typeEtablissement].label}
-        {institut.ville && ` · ${institut.ville}`}
-        {institut.telephone && ` · ${institut.telephone}`} · client depuis le {formatDate(institut.createdAt)} · dernière
-        activité : {fiche.derniereActivite ? formatDate(fiche.derniereActivite) : "jamais"}
-      </p>
+      <EnTete
+        rubrique={TYPES_ETABLISSEMENT[institut.typeEtablissement].label}
+        titre={institut.nom}
+        resume={
+          <>
+            {institut.ville && `${institut.ville} · `}
+            {institut.telephone && <span className="chiffre">{institut.telephone} · </span>}
+            client depuis le <span className="chiffre">{formatDate(institut.createdAt)}</span> · dernière activité :{" "}
+            {fiche.derniereActivite ? <span className="chiffre">{formatDate(fiche.derniereActivite)}</span> : "jamais"}
+          </>
+        }
+        actions={
+          <>
+            {suspendu ? <Badge ton="danger">Suspendu</Badge> : <Badge ton="success">Accès ouvert</Badge>}
+            {statut && <Badge ton={statut.ton}>{statut.label}</Badge>}
+          </>
+        }
+      />
 
       {/* Chiffres clés */}
-      <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          ["Apprenants", formatNombre(chiffres.apprenants), `${formatNombre(chiffres.inscriptionsActives)} inscriptions actives`],
-          ["Formations", formatNombre(chiffres.formations), `${formatNombre(chiffres.sessions)} sessions ouvertes`],
-          ["Encaissé ce mois", `${formatNombre(chiffres.encaisseMois)} FCFA`, "hors paiements annulés"],
-          ["Encaissé au total", `${formatNombre(chiffres.encaisseTotal)} FCFA`, "depuis l'ouverture du compte"],
-        ].map(([label, valeur, detail]) => (
-          <div key={label} className="rounded-lg border border-border bg-surface-200 p-5">
-            <p className="text-sm text-ink-muted">{label}</p>
-            <p className="mt-1 text-2xl font-bold whitespace-nowrap">{valeur}</p>
-            <p className="mt-1 text-xs text-ink-muted">{detail}</p>
-          </div>
-        ))}
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Indicateur
+          label="Apprenants"
+          valeur={formatNombre(chiffres.apprenants)}
+          detail={`${formatNombre(chiffres.inscriptionsActives)} inscriptions actives`}
+        />
+        <Indicateur
+          label="Formations"
+          valeur={formatNombre(chiffres.formations)}
+          detail={`${formatNombre(chiffres.sessions)} sessions ouvertes`}
+        />
+        <Indicateur
+          vedette
+          label="Encaissé ce mois"
+          valeur={formatNombre(chiffres.encaisseMois)}
+          unite="FCFA"
+          detail="hors paiements annulés"
+        />
+        <Indicateur
+          label="Encaissé au total"
+          valeur={formatNombre(chiffres.encaisseTotal)}
+          unite="FCFA"
+          detail="depuis l'ouverture du compte"
+        />
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -178,7 +210,7 @@ export default async function EtablissementPage({ params }: { params: Promise<{ 
           <ul className="divide-y divide-border text-sm">
             {journal.map((j) => (
               <li key={j.id} className="flex flex-wrap gap-x-3 py-2">
-                <span className="w-36 text-ink-muted tabular-nums">
+                <span className="chiffre w-36 text-xs text-ink-muted">
                   {j.createdAt.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}
                 </span>
                 <span className="flex-1 font-medium">{lisible(j.action)}</span>
