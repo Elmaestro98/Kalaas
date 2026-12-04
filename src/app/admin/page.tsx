@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { AlertTriangle } from "lucide-react";
 import { formatDate, formatNombre } from "@/lib/format";
 import { exigerSuperAdmin } from "@/lib/tenant";
 import { TYPES_ETABLISSEMENT } from "@/lib/etablissement";
 import { PERIODES_PLATEFORME, chargerTableauPlateforme, type PeriodePlateforme } from "@/lib/plateforme";
 import Badge, { type TonBadge } from "@/components/ui/badge";
 import { Barres, Colonnes, Courbe } from "./charts";
+import ATraiter from "./a-traiter";
+import Revenu from "./revenu";
 
 type AdminPageProps = {
   searchParams: Promise<{ periode?: string }>;
@@ -66,6 +67,12 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
     <div className="mx-auto max-w-7xl">
       <h1 className="text-2xl font-semibold lg:text-3xl">Activité de la plateforme</h1>
       <p className="mt-1 text-ink-muted">Tous les établissements clients de Kalaas, depuis le {formatDate(t.debut)}.</p>
+
+      {/* Clients qui demandent une action, avec relance WhatsApp / e-mail (indépendant de la période) */}
+      <ATraiter />
+
+      {/* Ce que les clients paient à Kalaas (abonnements) */}
+      <Revenu />
 
       {/* Filtre de période : il s'applique à tous les chiffres et graphiques de la page */}
       <nav aria-label="Période" className="mt-5 inline-flex flex-wrap gap-1 rounded-md border border-border bg-surface-200 p-1">
@@ -139,23 +146,6 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
             </li>
           ))}
         </ul>
-        {t.essaisBientotFinis.length > 0 && (
-          <div className="mt-4 rounded-md bg-warning-soft px-4 py-3 text-sm text-warning">
-            <p className="flex items-center gap-2 font-semibold">
-              <AlertTriangle size={16} aria-hidden="true" />
-              {t.essaisBientotFinis.length} essai{t.essaisBientotFinis.length > 1 ? "s se terminent" : " se termine"} dans
-              les 7 jours : à relancer
-            </p>
-            <ul className="mt-1 space-y-0.5">
-              {t.essaisBientotFinis.map((e) => (
-                <li key={e.id}>
-                  {e.nom} · fin le {formatDate(e.abonnement!.fin)}
-                  {e.directeur && ` · ${e.directeur.nom} (${e.directeur.email})`}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
       </Carte>
 
       <Carte titre="Établissements" aide={`Les plus actifs en premier · chiffres ${sur}`} className="mt-4">

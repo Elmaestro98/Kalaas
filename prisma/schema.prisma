@@ -284,17 +284,26 @@ model Institut {
 }
 
 model Abonnement {
-  id         String           @id @default(cuid())
-  institutId String
-  offre      Offre
-  statut     StatutAbonnement @default(ESSAI)
-  debut      DateTime
-  fin        DateTime
-  createdAt  DateTime         @default(now())
+  id             String           @id @default(cuid())
+  institutId     String
+  offre          Offre
+  statut         StatutAbonnement @default(ESSAI)
+  debut          DateTime
+  fin            DateTime
+  // Prix mensuel négocié pour ce client (FCFA) ; null = tarif de l'offre (TarifOffre)
+  montantMensuel Int?
+  createdAt      DateTime         @default(now())
 
   institut Institut @relation(fields: [institutId], references: [id])
 
   @@index([institutId])
+}
+
+// Tarif mensuel de chaque offre Kalaas (FCFA), saisi par le super administrateur
+model TarifOffre {
+  offre          Offre    @id
+  montantMensuel Int      @default(0)
+  updatedAt      DateTime @updatedAt
 }
 
 model Utilisateur {

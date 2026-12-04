@@ -26,6 +26,14 @@ const schemaAbonnement = z
     statut: z.enum(["ESSAI", "ACTIF", "EXPIRE", "ANNULE"]),
     debut: z.coerce.date({ message: "Date de début invalide." }),
     fin: z.coerce.date({ message: "Date de fin invalide." }),
+    // Vide = tarif de l'offre
+    montantMensuel: z
+      .string()
+      .trim()
+      .transform((v) => v.replace(/\s/g, ""))
+      .refine((v) => v === "" || /^\d{1,9}$/.test(v), "Prix mensuel invalide : un nombre entier de FCFA.")
+      .transform((v) => (v === "" ? null : Number(v)))
+      .optional(),
   })
   .refine((d) => d.fin > d.debut, { message: "La date de fin doit être après la date de début.", path: ["fin"] });
 
@@ -36,6 +44,7 @@ export async function enregistrerAbonnement(_etat: EtatAction, formData: FormDat
     return { erreur: resultat.error.issues[0].message };
   }
   const { institutId, offre, statut, debut, fin } = resultat.data;
+  const montantMensuel = resultat.data.montantMensuel ?? null;
   const institut = await prisma.institut.findUnique({
     where: { id: institutId },
     include: { abonnements: { orderBy: [{ fin: "desc" }, { createdAt: "desc" }], take: 1 } },
@@ -48,12 +57,12 @@ export async function enregistrerAbonnement(_etat: EtatAction, formData: FormDat
   await prisma.$transaction(async (tx) => {
     // Même offre : on met à jour la ligne en cours ; offre différente : nouvelle ligne (l'historique est gardé)
     if (actuel && actuel.offre === offre) {
-      await tx.abonnement.update({ where: { id: actuel.id }, data: { statut, debut, fin } });
+      await tx.abonnement.update({ where: { id: actuel.id }, data: { statut, debut, fin, montantMensuel } });
     } else {
       if (actuel && (actuel.statut === "ACTIF" || actuel.statut === "ESSAI")) {
         await tx.abonnement.update({ where: { id: actuel.id }, data: { statut: "ANNULE" } });
       }
-      await tx.abonnement.create({ data: { institutId, offre, statut, debut, fin } });
+      await tx.abonnement.create({ data: { institutId, offre, statut, debut, fin, montantMensuel } });
     }
     await tracer(tx, {
       institutId,
@@ -62,7 +71,7 @@ export async function enregistrerAbonnement(_etat: EtatAction, formData: FormDat
       entite: "Abonnement",
       entiteId: actuel?.id ?? "nouveau",
       avant: actuel ? { offre: actuel.offre, statut: actuel.statut, fin: actuel.fin.toISOString() } : undefined,
-      apres: { offre, statut, debut: debut.toISOString(), fin: fin.toISOString() },
+      apres: { offre, statut, debut: debut.toISOString(), fin: fin.toISOString(), montantMensuel },
     });
   });
 
@@ -267,5 +276,50 @@ export async function basculerMembre(_etat: EtatAction, formData: FormData): Pro
     });
   });
   rafraichir(membre.institutId);
+  return { erreur: null };
+}
+
+// ─── Noter une relance (WhatsApp ou e-mail) envoyée à un établissement ───
+// Sert à afficher « Relancé il y a 2 j » dans la boîte « À traiter » et à ne pas relancer deux fois.
+
+export async function noterRelance(institutId: string, canal: "WHATSAPP" | "EMAIL", motif: string): Promise<void> {
+  const admin = await exigerSuperAdmin();
+  if (canal !== "WHATSAPP" && canal !== "EMAIL") return;
+  const institut = await prisma.institut.findUnique({ where: { id: institutId }, select: { id: true } });
+  if (!institut) return;
+  await tracer(prisma, {
+    institutId,
+    auteurId: admin.id,
+    action: "ADMIN_RELANCE",
+    entite: "Institut",
+    entiteId: institutId,
+    apres: { canal, motif: motif.slice(0, 40) },
+  });
+  revalidatePath("/admin");
+}
+
+// ─── Tarifs mensuels des offres Kalaas (FCFA) ───
+
+export async function enregistrerTarifs(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
+  const admin = await exigerSuperAdmin();
+  const offres = ["ESSENTIEL", "PRO", "PREMIUM", "CAMPUS"] as const;
+  const montants: Record<string, number> = {};
+  for (const o of offres) {
+    const n = Number(String(formData.get(o) ?? "0").replace(/\s/g, ""));
+    if (!Number.isInteger(n) || n < 0 || n > 100_000_000) {
+      return { erreur: "Montant invalide : un nombre entier de FCFA, sans virgule." };
+    }
+    montants[o] = n;
+  }
+  await prisma.$transaction(async (tx) => {
+    for (const o of offres) {
+      await tx.tarifOffre.upsert({ where: { offre: o }, create: { offre: o, montantMensuel: montants[o] }, update: { montantMensuel: montants[o] } });
+    }
+    // Réglage de la plateforme : pas rattaché à un établissement
+    await tx.journalAudit.create({
+      data: { auteurId: admin.id, action: "ADMIN_TARIFS_MODIFIES", entite: "TarifOffre", entiteId: "tous", apres: montants },
+    });
+  });
+  revalidatePath("/admin");
   return { erreur: null };
 }

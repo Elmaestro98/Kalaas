@@ -8,7 +8,8 @@ import { classeChamp } from "@/components/ui/field";
 
 type Props = {
   institutId: string;
-  abonnement: { offre: string; statut: string; debut: string; fin: string } | null;
+  abonnement: { offre: string; statut: string; debut: string; fin: string; montantMensuel: number | null } | null;
+  tarifs: Record<string, number>; // tarif mensuel de chaque offre (FCFA)
   // Dernière prolongation encore annulable (texte prêt à afficher), ou null
   derniere: { libelle: string; retour: string } | null;
 };
@@ -33,7 +34,7 @@ const dansUnMois = () => {
   return d.toISOString().slice(0, 10);
 };
 
-export default function SubscriptionForm({ institutId, abonnement, derniere }: Props) {
+export default function SubscriptionForm({ institutId, abonnement, derniere, tarifs }: Props) {
   const [etat, envoyer, enCours] = useActionState(enregistrerAbonnement, ETAT_ACTION_INITIAL);
   const [etatProlong, prolonger, enProlong] = useActionState(prolongerAbonnement, ETAT_ACTION_INITIAL);
   const [envoye, setEnvoye] = useState(false);
@@ -162,6 +163,20 @@ export default function SubscriptionForm({ institutId, abonnement, derniere }: P
         <label className="space-y-1 text-sm">
           <span className="font-medium">Fin</span>
           <input type="date" name="fin" required defaultValue={abonnement?.fin ?? dansUnMois()} className={classeChamp()} />
+        </label>
+        <label className="space-y-1 text-sm sm:col-span-2">
+          <span className="font-medium">Prix mensuel négocié (FCFA)</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            name="montantMensuel"
+            defaultValue={abonnement?.montantMensuel ?? ""}
+            placeholder={`Vide = tarif de l'offre (${(tarifs[abonnement?.offre ?? "ESSENTIEL"] ?? 0).toLocaleString("fr-FR")} FCFA)`}
+            className={classeChamp()}
+          />
+          <span className="block text-xs text-ink-muted">
+            À remplir seulement si ce client a un prix particulier (remise, offre de lancement…).
+          </span>
         </label>
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
           <button

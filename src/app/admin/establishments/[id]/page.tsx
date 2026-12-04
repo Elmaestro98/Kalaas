@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Ban, PlayCircle, UserCheck, UserX } from "lucide-react";
 import { exigerSuperAdmin } from "@/lib/tenant";
 import { chargerEtablissement, derniereProlongation } from "@/lib/plateforme-etablissement";
+import { chargerTarifs } from "@/lib/plateforme-revenu";
 import { formatDate, formatNombre } from "@/lib/format";
 import { TYPES_ETABLISSEMENT } from "@/lib/etablissement";
 import Badge, { type TonBadge } from "@/components/ui/badge";
@@ -41,7 +42,7 @@ function Carte({ titre, aide, children, className = "" }: { titre: string; aide?
 export default async function EtablissementPage({ params }: { params: Promise<{ id: string }> }) {
   await exigerSuperAdmin();
   const { id } = await params;
-  const [fiche, prolongation] = await Promise.all([chargerEtablissement(id), derniereProlongation(id)]);
+  const [fiche, prolongation, tarifs] = await Promise.all([chargerEtablissement(id), derniereProlongation(id), chargerTarifs()]);
   if (!fiche) {
     notFound();
   }
@@ -108,10 +109,17 @@ export default async function EtablissementPage({ params }: { params: Promise<{ 
             institutId={institut.id}
             abonnement={
               abonnement
-                ? { offre: abonnement.offre, statut: abonnement.statut, debut: jour(abonnement.debut), fin: jour(abonnement.fin) }
+                ? {
+                    offre: abonnement.offre,
+                    statut: abonnement.statut,
+                    debut: jour(abonnement.debut),
+                    fin: jour(abonnement.fin),
+                    montantMensuel: abonnement.montantMensuel,
+                  }
                 : null
             }
             derniere={derniere}
+            tarifs={tarifs}
           />
           {institut.abonnements.length > 1 && (
             <details className="mt-5">
