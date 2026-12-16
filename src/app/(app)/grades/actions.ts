@@ -3,7 +3,8 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { flash } from "@/lib/flash";
-import { getContexte } from "@/lib/tenant";
+import { exigerRole } from "@/lib/tenant";
+import { NOTES, estPedagogie } from "@/lib/roles";
 import { peutNoter } from "@/lib/notes-donnees";
 import { lireNote, type StatutNoteSaisie } from "@/lib/notes";
 import { estScolaire } from "@/lib/lmd";
@@ -25,7 +26,7 @@ const schemaEvaluation = z.object({
 export type EtatEvaluation = { erreur: string | null; succes: number };
 
 export async function creerEvaluation(etat: EtatEvaluation, formData: FormData): Promise<EtatEvaluation> {
-  const { institut, membre, db } = await getContexte();
+  const { institut, membre, db } = await exigerRole(...NOTES);
   const echec = (erreur: string): EtatEvaluation => ({ erreur, succes: etat.succes });
 
   const resultat = schemaEvaluation.safeParse(Object.fromEntries(formData));
@@ -90,7 +91,7 @@ export async function creerEvaluation(etat: EtatEvaluation, formData: FormData):
 
 // Supprimer : seulement une évaluation sans note et non verrouillée
 export async function supprimerEvaluation(formData: FormData): Promise<void> {
-  const { membre, db } = await getContexte();
+  const { membre, db } = await exigerRole(...NOTES);
   const id = String(formData.get("id") ?? "");
 
   const evaluation = await db.evaluation.findFirst({
@@ -107,8 +108,8 @@ export async function supprimerEvaluation(formData: FormData): Promise<void> {
 
 // Verrouiller / déverrouiller (direction) : une évaluation verrouillée n'est plus modifiable
 export async function basculerVerrou(formData: FormData): Promise<void> {
-  const { institut, membre, db } = await getContexte();
-  if (membre.role !== "DIRECTEUR") return;
+  const { institut, membre, db } = await exigerRole(...NOTES);
+  if (!estPedagogie(membre.role)) return;
   const id = String(formData.get("id") ?? "");
 
   const evaluation = await db.evaluation.findFirst({ where: { id } });
@@ -136,7 +137,7 @@ export async function basculerVerrou(formData: FormData): Promise<void> {
 export type EtatSaisie = { erreur: string | null; enregistre: boolean; erreursLignes: string[] };
 
 export async function enregistrerNotes(_etat: EtatSaisie, formData: FormData): Promise<EtatSaisie> {
-  const { institut, membre, db } = await getContexte();
+  const { institut, membre, db } = await exigerRole(...NOTES);
   const evaluationId = String(formData.get("evaluationId") ?? "");
 
   const evaluation = await db.evaluation.findFirst({ where: { id: evaluationId } });

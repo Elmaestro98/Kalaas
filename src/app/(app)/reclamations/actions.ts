@@ -3,7 +3,8 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { flash } from "@/lib/flash";
-import { getContexte } from "@/lib/tenant";
+import { exigerRole } from "@/lib/tenant";
+import { NOTES, estPedagogie } from "@/lib/roles";
 import { lireNote } from "@/lib/notes";
 
 const schemaTransmission = z.object({
@@ -31,8 +32,8 @@ function rafraichirReclamations() {
 }
 
 export async function transmettreAuProfesseur(formData: FormData): Promise<void> {
-  const { institut, membre, db } = await getContexte();
-  if (membre.role !== "DIRECTEUR") {
+  const { institut, membre, db } = await exigerRole(...NOTES);
+  if (!estPedagogie(membre.role)) {
     throw new Error("Seule la direction peut transmettre une réclamation.");
   }
   const saisie = schemaTransmission.safeParse(Object.fromEntries(formData));
@@ -137,7 +138,7 @@ export async function repondreAReclamation(
   _etat: { erreur: string | null; succes: string | null },
   formData: FormData,
 ): Promise<{ erreur: string | null; succes: string | null }> {
-  const { institut, membre, db } = await getContexte();
+  const { institut, membre, db } = await exigerRole(...NOTES);
   if (membre.role !== "FORMATEUR") {
     return { erreur: "Cette action est réservée au professeur concerné.", succes: null };
   }
@@ -188,8 +189,8 @@ export async function repondreAReclamation(
 }
 
 export async function cloturerReclamation(formData: FormData): Promise<void> {
-  const { institut, membre, db } = await getContexte();
-  if (membre.role !== "DIRECTEUR") {
+  const { institut, membre, db } = await exigerRole(...NOTES);
+  if (!estPedagogie(membre.role)) {
     throw new Error("Seule la direction peut clôturer une réclamation et corriger une note.");
   }
 

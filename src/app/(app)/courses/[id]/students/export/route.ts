@@ -2,6 +2,7 @@ import ExcelJS from "exceljs";
 import { notFound } from "next/navigation";
 import { CYCLES, codeNiveau } from "@/lib/lmd";
 import { exigerRole } from "@/lib/tenant";
+import { PEDAGOGIE } from "@/lib/roles";
 
 const dateFr = new Intl.DateTimeFormat("fr-FR", {
   day: "2-digit",
@@ -22,7 +23,7 @@ function nomFichier(nom: string) {
 }
 
 export async function GET(_request: Request, { params }: RouteContext<"/courses/[id]/students/export">) {
-  const { institut, db } = await exigerRole("DIRECTEUR");
+  const { institut, db } = await exigerRole(...PEDAGOGIE);
   const { id } = await params;
   const formation = await db.formation.findFirst({
     where: { id },

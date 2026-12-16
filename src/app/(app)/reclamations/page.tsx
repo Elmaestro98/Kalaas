@@ -1,5 +1,6 @@
 import { ClipboardCheck, MessageSquareText, Send, ShieldAlert } from "lucide-react";
 import { exigerRole } from "@/lib/tenant";
+import { NOTES, estPedagogie } from "@/lib/roles";
 import { formatDate } from "@/lib/format";
 import { nomEnseignant } from "@/lib/enseignants";
 import ProfessorReplyForm from "./professor-reply-form";
@@ -16,8 +17,8 @@ const noteAffichee = (valeur: number | null, bareme: number) =>
   valeur === null ? "—" : `${(valeur / 100).toLocaleString("fr-FR")} / ${bareme}`;
 
 export default async function ReclamationsPage() {
-  const { institut, membre, db } = await exigerRole("DIRECTEUR", "FORMATEUR");
-  const directeur = membre.role === "DIRECTEUR";
+  const { institut, membre, db } = await exigerRole(...NOTES);
+  const directeur = estPedagogie(membre.role);
   const fiche = directeur
     ? null
     : await db.enseignant.findFirst({ where: { membreId: membre.id, actif: true } });

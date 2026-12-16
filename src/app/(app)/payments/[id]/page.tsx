@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckCircle2, Download, MessageCircle, Plus, Trash2 } from "lucide-react";
 import { exigerRole } from "@/lib/tenant";
+import { FINANCES_LECTURE } from "@/lib/roles";
 import { formatDate, formatFcfa, formatNombre } from "@/lib/format";
 import { nombreEnLettres } from "@/lib/lettres";
 import { lienWhatsApp } from "@/lib/telephone";
@@ -28,7 +29,7 @@ const formateurHeure = new Intl.DateTimeFormat("fr-FR", {
 });
 
 export default async function PaymentPage({ params, searchParams }: PaymentPageProps) {
-  const { institut, membre, db } = await exigerRole("DIRECTEUR", "CAISSIER");
+  const { institut, membre, db } = await exigerRole(...FINANCES_LECTURE);
   const { id } = await params;
   const { nouveau } = await searchParams;
 

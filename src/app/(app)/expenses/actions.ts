@@ -11,6 +11,7 @@ import { dateDuJour } from "@/lib/echeancier";
 import { referenceObligatoire } from "@/lib/paiements";
 import { caisseCloturee } from "@/lib/caisse";
 import { formatFcfa } from "@/lib/format";
+import { doitEtreValidee, estValidateur } from "@/lib/validation-depenses";
 
 const MONTANT_MAX = 100_000_000;
 
@@ -31,6 +32,8 @@ const schemaDepense = z
     description: z.string().trim().min(3, "Décrivez la dépense.").max(200, "200 caractères maximum."),
     mode: z.enum(["ESPECES", "WAVE", "ORANGE_MONEY", "VIREMENT"], "Choisissez le moyen de paiement."),
     reference: z.string().trim().max(60, "60 caractères maximum."),
+    // Projet de l'établissement auquel imputer la dépense (facultatif)
+    projetId: z.string().trim().optional().default(""),
   })
   .superRefine((d, ctx) => {
     if (referenceObligatoire(d.mode) && d.reference.length < 4) {
@@ -85,6 +88,17 @@ export async function enregistrerDepense(_etat: EtatDepense, formData: FormData)
     };
   }
 
+  // Le projet choisi doit appartenir à l'établissement et ne pas être terminé
+  const projet = d.projetId
+    ? await db.projet.findFirst({ where: { id: d.projetId, statut: { not: "TERMINE" } }, select: { id: true } })
+    : null;
+  if (d.projetId && !projet) {
+    return { erreurs: {}, erreurGenerale: "Projet introuvable ou déjà terminé." };
+  }
+
+  // Grosse dépense : demande en attente de validation (Directeur général, ou Directeur s'il n'y en a pas)
+  const enAttente = await doitEtreValidee(db, membre, institut.seuilValidationDepense, d.montant);
+
   try {
     await db.$transaction(async (tx) => {
       const depense = await tx.depense.create({
@@ -97,13 +111,15 @@ export async function enregistrerDepense(_etat: EtatDepense, formData: FormData)
           mode: d.mode,
           reference: referenceObligatoire(d.mode) ? d.reference.toUpperCase() : null,
           saisieParId: membre.id,
+          statutValidation: enAttente ? "EN_ATTENTE" : "VALIDEE",
+          projetId: projet?.id ?? null,
         },
       });
       await tx.journalAudit.create({
         data: {
           institutId: institut.id,
           auteurId: membre.utilisateurId,
-          action: "DEPENSE_ENREGISTREE",
+          action: enAttente ? "DEPENSE_DEMANDEE" : "DEPENSE_ENREGISTREE",
           entite: "Depense",
           entiteId: depense.id,
           apres: { date: d.date, montant: d.montant, categorie: d.categorie, description: d.description, mode: d.mode },
@@ -114,7 +130,11 @@ export async function enregistrerDepense(_etat: EtatDepense, formData: FormData)
     return { erreurs: {}, erreurGenerale: "L'enregistrement a échoué. Réessayez dans un instant." };
   }
 
-  await flash("Dépense enregistrée.");
+  await flash(
+    enAttente
+      ? "Demande de dépense envoyée : elle sera comptée une fois validée par la direction."
+      : "Dépense enregistrée.",
+  );
   revalidatePath("/expenses");
   revalidatePath("/reports");
   redirect(`/expenses?mois=${d.date.slice(0, 7)}`);
@@ -210,6 +230,83 @@ export async function supprimerDepense(_etat: EtatAction, formData: FormData): P
   await flash(`Dépense de ${formatFcfa(depense.montant)} supprimée.`);
   revalidatePath("/expenses");
   revalidatePath("/reports");
+  revalidatePath("/dashboard");
+  return { erreur: null };
+}
+
+// ─── Valider / refuser une demande de dépense (Directeur général, ou Directeur s'il n'y en a pas) ───
+// Une dépense validée est enregistrée à la date de validation : c'est le jour où l'argent sort réellement.
+
+export async function validerDepense(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
+  const { institut, membre, db } = await exigerRole("DIRECTEUR");
+  if (!(await estValidateur(db, membre))) {
+    return { erreur: "Seul le Directeur général valide les grosses dépenses." };
+  }
+  const depense = await db.depense.findFirst({
+    where: { id: String(formData.get("id") ?? ""), statutValidation: "EN_ATTENTE", annuleeLe: null },
+  });
+  if (!depense) {
+    return { erreur: "Cette demande n'est plus en attente." };
+  }
+  const date = dateDuJour();
+  // Espèces : la sortie est comptée dans la caisse de la personne qui a saisi la demande, ce jour-là
+  if (depense.mode === "ESPECES" && (await caisseCloturee(db, depense.saisieParId, date))) {
+    return { erreur: "La caisse de la personne qui a saisi la demande est déjà clôturée aujourd'hui : validez demain." };
+  }
+  await db.$transaction(async (tx) => {
+    await tx.depense.update({
+      where: { id: depense.id },
+      data: { statutValidation: "VALIDEE", valideeParId: membre.id, valideeLe: new Date(), date },
+    });
+    await tracer(tx, {
+      institutId: institut.id,
+      auteurId: membre.utilisateurId,
+      action: "DEPENSE_VALIDEE",
+      entite: "Depense",
+      entiteId: depense.id,
+      avant: { montant: depense.montant, description: depense.description, dateDemandee: depense.date.toISOString() },
+      apres: { date: date.toISOString() },
+    });
+  });
+  await flash(`Dépense de ${formatFcfa(depense.montant)} validée.`);
+  revalidatePath("/expenses");
+  revalidatePath("/reports");
+  revalidatePath("/dashboard");
+  return { erreur: null };
+}
+
+export async function refuserDepense(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
+  const { institut, membre, db } = await exigerRole("DIRECTEUR");
+  if (!(await estValidateur(db, membre))) {
+    return { erreur: "Seul le Directeur général valide les grosses dépenses." };
+  }
+  const motif = String(formData.get("motif") ?? "").trim().slice(0, 200);
+  if (motif.length < 3) {
+    return { erreur: "Indiquez le motif du refus." };
+  }
+  const depense = await db.depense.findFirst({
+    where: { id: String(formData.get("id") ?? ""), statutValidation: "EN_ATTENTE", annuleeLe: null },
+  });
+  if (!depense) {
+    return { erreur: "Cette demande n'est plus en attente." };
+  }
+  await db.$transaction(async (tx) => {
+    await tx.depense.update({
+      where: { id: depense.id },
+      data: { statutValidation: "REFUSEE", valideeParId: membre.id, valideeLe: new Date(), motifRefus: motif },
+    });
+    await tracer(tx, {
+      institutId: institut.id,
+      auteurId: membre.utilisateurId,
+      action: "DEPENSE_REFUSEE",
+      entite: "Depense",
+      entiteId: depense.id,
+      avant: { montant: depense.montant, description: depense.description },
+      apres: { motif },
+    });
+  });
+  await flash("Demande de dépense refusée.");
+  revalidatePath("/expenses");
   revalidatePath("/dashboard");
   return { erreur: null };
 }

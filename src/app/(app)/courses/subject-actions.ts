@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { flash } from "@/lib/flash";
 import { exigerRole } from "@/lib/tenant";
+import { PEDAGOGIE } from "@/lib/roles";
 import { tracer } from "@/lib/audit";
 import type { EtatAction } from "@/lib/etat-action";
 
@@ -35,7 +36,7 @@ export type EtatMatiere = { erreur: string | null; succes: number };
 
 // Crée (sans id) ou modifie (avec id) une matière du programme d'une formation
 export async function enregistrerMatiere(etat: EtatMatiere, formData: FormData): Promise<EtatMatiere> {
-  const { institut, db } = await exigerRole("DIRECTEUR");
+  const { institut, db } = await exigerRole(...PEDAGOGIE);
   const echec = (erreur: string): EtatMatiere => ({ erreur, succes: etat.succes });
 
   const resultat = schemaMatiere.safeParse(Object.fromEntries(formData));
@@ -114,7 +115,7 @@ export async function enregistrerMatiere(etat: EtatMatiere, formData: FormData):
 
 // Une matière n'est jamais supprimée (historique des cours et appels) : elle est désactivée
 export async function basculerMatiere(formData: FormData): Promise<void> {
-  const { db } = await exigerRole("DIRECTEUR");
+  const { db } = await exigerRole(...PEDAGOGIE);
   const id = String(formData.get("id") ?? "");
 
   const matiere = await db.matiere.findFirst({ where: { id } });
@@ -132,7 +133,7 @@ export async function creerMatiereRapide(donnees: {
   formationId: string;
   intitule: string;
 }): Promise<{ erreur: string | null; matiere: { id: string; intitule: string } | null }> {
-  const { institut, db } = await exigerRole("DIRECTEUR");
+  const { institut, db } = await exigerRole(...PEDAGOGIE);
   const intitule = String(donnees.intitule ?? "").trim().slice(0, 80);
   if (intitule.length < 2) {
     return { erreur: "Intitulé trop court.", matiere: null };
@@ -177,7 +178,7 @@ const schemaModuleSante = z.object({
 export type EtatModuleSante = { erreur: string | null; succes: number };
 
 export async function enregistrerModuleSante(etat: EtatModuleSante, formData: FormData): Promise<EtatModuleSante> {
-  const { institut, db } = await exigerRole("DIRECTEUR");
+  const { institut, db } = await exigerRole(...PEDAGOGIE);
   const echec = (erreur: string): EtatModuleSante => ({ erreur, succes: etat.succes });
   const resultat = schemaModuleSante.safeParse(Object.fromEntries(formData));
   if (!resultat.success) return echec(resultat.error.issues[0].message);
@@ -241,7 +242,7 @@ export type EtatUE = { erreur: string | null; succes: number };
 
 // Crée (sans id) ou modifie (avec id) une UE de la formation
 export async function enregistrerUE(etat: EtatUE, formData: FormData): Promise<EtatUE> {
-  const { institut, db } = await exigerRole("DIRECTEUR");
+  const { institut, db } = await exigerRole(...PEDAGOGIE);
   const echec = (erreur: string): EtatUE => ({ erreur, succes: etat.succes });
 
   const resultat = schemaUE.safeParse(Object.fromEntries(formData));
@@ -287,7 +288,7 @@ export async function enregistrerUE(etat: EtatUE, formData: FormData): Promise<E
 
 // Une UE désactivée n'est plus proposée ; ses matières restent (sans UE si besoin)
 export async function basculerUE(formData: FormData): Promise<void> {
-  const { db } = await exigerRole("DIRECTEUR");
+  const { db } = await exigerRole(...PEDAGOGIE);
   const id = String(formData.get("id") ?? "");
 
   const ue = await db.uniteEnseignement.findFirst({ where: { id } });
@@ -302,7 +303,7 @@ export async function basculerUE(formData: FormData): Promise<void> {
 
 // Module Santé : supprimé s'il ne contient aucune matière, sinon archivé (ses matières passent « sans module »)
 export async function supprimerModuleSante(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
-  const { institut, membre, db } = await exigerRole("DIRECTEUR");
+  const { institut, membre, db } = await exigerRole(...PEDAGOGIE);
   const moduleSante = await db.moduleSante.findFirst({
     where: { id: String(formData.get("id") ?? ""), active: true },
     include: { _count: { select: { matieres: true } } },
@@ -335,7 +336,7 @@ export async function supprimerModuleSante(_etat: EtatAction, formData: FormData
 }
 
 export async function restaurerModuleSante(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
-  const { institut, membre, db } = await exigerRole("DIRECTEUR");
+  const { institut, membre, db } = await exigerRole(...PEDAGOGIE);
   const moduleSante = await db.moduleSante.findFirst({ where: { id: String(formData.get("id") ?? ""), active: false } });
   if (!moduleSante) {
     return { erreur: "Module introuvable." };

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { flash } from "@/lib/flash";
 import { redirect } from "next/navigation";
 import { exigerRole } from "@/lib/tenant";
+import { SCOLARITE } from "@/lib/roles";
 import { normaliserTelephone } from "@/lib/telephone";
 import { calculerRemise, dateDuJour, genererEcheances } from "@/lib/echeancier";
 import { prochainMatricule } from "@/lib/matricules";
@@ -118,7 +119,7 @@ export async function creerInscription(
   _etat: EtatInscription,
   formData: FormData,
 ): Promise<EtatInscription> {
-  const { institut, membre, db } = await exigerRole("DIRECTEUR", "CAISSIER");
+  const { institut, membre, db } = await exigerRole(...SCOLARITE);
 
   // École : le téléphone du parent devient le contact principal (reçus, relances, recherche)
   const brut = Object.fromEntries(formData);

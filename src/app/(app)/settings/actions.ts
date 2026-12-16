@@ -639,3 +639,39 @@ export async function restaurerAnneeAcademique(_etat: EtatAction, formData: Form
   revalidatePath("/settings");
   return { erreur: null };
 }
+
+// ─── Seuil de validation des grosses dépenses (par le Directeur général, ou le Directeur) ───
+
+export async function modifierSeuilValidation(_etat: EtatPlafond, formData: FormData): Promise<EtatPlafond> {
+  const { institut, membre } = await exigerRole("DIRECTEUR");
+  const actif = formData.get("actif") === "oui";
+  let seuil: number | null = null;
+  if (actif) {
+    const montant = Number(formData.get("montant"));
+    if (!Number.isInteger(montant) || montant < 1 || montant > 1_000_000_000) {
+      return { erreur: "Indiquez un montant en FCFA.", succes: false };
+    }
+    seuil = montant;
+  }
+
+  // Institut n'est pas un modèle « tenant » : client brut, établissement du contexte ciblé explicitement
+  await prisma.$transaction([
+    prisma.institut.update({ where: { id: institut.id }, data: { seuilValidationDepense: seuil } }),
+    prisma.journalAudit.create({
+      data: {
+        institutId: institut.id,
+        auteurId: membre.utilisateurId,
+        action: "SEUIL_VALIDATION_MODIFIE",
+        entite: "Institut",
+        entiteId: institut.id,
+        avant: { seuilValidationDepense: institut.seuilValidationDepense },
+        apres: { seuilValidationDepense: seuil },
+      },
+    }),
+  ]);
+
+  revalidatePath("/settings");
+  revalidatePath("/expenses");
+  await flash(seuil === null ? "Validation des dépenses désactivée." : "Seuil de validation enregistré.");
+  return { erreur: null, succes: true };
+}

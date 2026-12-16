@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Pencil, Plus } from "lucide-react";
 import type { Enseignant, Matiere } from "@prisma/client";
 import { exigerRole } from "@/lib/tenant";
+import { PEDAGOGIE, estPedagogie } from "@/lib/roles";
 import { formatFcfa } from "@/lib/format";
 import { CYCLES, aDesNiveaux, codeNiveau, estLmd, estSante, estScolaire } from "@/lib/lmd";
 import { nomEnseignant } from "@/lib/enseignants";
@@ -104,9 +105,11 @@ function LigneMatiere({
 }
 
 export default async function CoursePage({ params }: CoursePageProps) {
-  const { membre, db } = await exigerRole("DIRECTEUR");
+  const { membre, db } = await exigerRole(...PEDAGOGIE);
   const { id } = await params;
   const estDirecteur = membre.role === "DIRECTEUR";
+  // Programme (UE, matières, modules) : direction et conseiller pédagogique
+  const peutProgramme = estPedagogie(membre.role);
 
   const formation = await db.formation.findFirst({
     where: { id },
@@ -159,7 +162,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
       libelle: `${module.code ? `${module.code} · ` : ""}${module.intitule}${module.niveau ? ` · Cohorte ${module.niveau}` : ""}`,
     }));
 
-  const propsLigne = { lmd, sante, modulesSante, formationId: formation.id, enseignants, ues: optionsUE, modifiable: estDirecteur };
+  const propsLigne = { lmd, sante, modulesSante, formationId: formation.id, enseignants, ues: optionsUE, modifiable: peutProgramme };
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -180,20 +183,25 @@ export default async function CoursePage({ params }: CoursePageProps) {
             {formation._count.sessions > 1 ? "s" : ""}
           </p>
         </div>
-        <Link
-          href={`/courses/${formation.id}/edit`}
-          className="flex h-11 items-center gap-2 rounded-md border border-border bg-surface-200 px-4 font-medium text-ink hover:bg-surface-100"
-        >
-          <Pencil size={18} aria-hidden="true" />
-          Modifier
-        </Link>
-        <Link
-          href={`/courses/sessions/new?formation=${formation.id}`}
-          className="flex h-11 items-center gap-2 rounded-md border border-border bg-surface-200 px-4 font-medium text-ink hover:bg-surface-100"
-        >
-          <Plus size={18} aria-hidden="true" />
-          Ouvrir une {groupe}
-        </Link>
+        {/* Tarifs et sessions : direction uniquement */}
+        {estDirecteur && (
+          <>
+            <Link
+              href={`/courses/${formation.id}/edit`}
+              className="flex h-11 items-center gap-2 rounded-md border border-border bg-surface-200 px-4 font-medium text-ink hover:bg-surface-100"
+            >
+              <Pencil size={18} aria-hidden="true" />
+              Modifier
+            </Link>
+            <Link
+              href={`/courses/sessions/new?formation=${formation.id}`}
+              className="flex h-11 items-center gap-2 rounded-md border border-border bg-surface-200 px-4 font-medium text-ink hover:bg-surface-100"
+            >
+              <Plus size={18} aria-hidden="true" />
+              Ouvrir une {groupe}
+            </Link>
+          </>
+        )}
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_24rem] lg:items-start">
@@ -228,7 +236,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
                       <p className="text-xs text-ink-muted">
                         Cohorte {module.niveau ?? formation.niveau ?? 1} · Contrôle continu {module.poidsContinu} % · Synthèse {module.poidsSynthese} % · seuil {module.seuilValidation}/20
                       </p>
-                      {estDirecteur && (
+                      {peutProgramme && (
                         <div className="w-full">
                           <ConfirmAction
                             action={supprimerModuleSante}
@@ -269,7 +277,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
                   </ul>
                 </div>
               )}
-              {estDirecteur && formation.modulesSante.some((module) => !module.active) && (
+              {peutProgramme && formation.modulesSante.some((module) => !module.active) && (
                 <div className="border-b border-border px-5 py-3">
                   <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Modules archivés</p>
                   <ul className="mt-2 space-y-2">
@@ -320,7 +328,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
                           <span className="text-xs text-ink-muted tabular-nums">
                             {u.credits ?? 0} crédits · Σ coef {sommeCoef}
                           </span>
-                          {estDirecteur && (
+                          {peutProgramme && (
                             <details className="w-full">
                               <summary className="cursor-pointer text-xs font-medium text-gold-700">Modifier l&apos;UE</summary>
                               <div className="mt-2 rounded-md bg-surface-200 p-3">
@@ -404,7 +412,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
         </section>
 
         {/* Ajouts */}
-        {estDirecteur && (
+        {peutProgramme && (
           <aside className="space-y-6 lg:sticky lg:top-24">
             {lmd && (
               <div className="rounded-lg border border-border bg-surface-200 p-5">

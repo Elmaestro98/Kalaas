@@ -255,9 +255,9 @@ export async function basculerMembre(_etat: EtatAction, formData: FormData): Pro
     return { erreur: "Membre introuvable." };
   }
   // Jamais d'établissement sans directeur actif : il ne pourrait plus être géré
-  if (membre.actif && membre.role === "DIRECTEUR") {
+  if (membre.actif && (membre.role === "DIRECTEUR" || membre.role === "DIRECTEUR_GENERAL")) {
     const autres = await prisma.membre.count({
-      where: { institutId: membre.institutId, role: "DIRECTEUR", actif: true, id: { not: membre.id } },
+      where: { institutId: membre.institutId, role: { in: ["DIRECTEUR", "DIRECTEUR_GENERAL"] }, actif: true, id: { not: membre.id } },
     });
     if (autres === 0) {
       return { erreur: "C'est le seul directeur actif : l'établissement ne pourrait plus être géré." };

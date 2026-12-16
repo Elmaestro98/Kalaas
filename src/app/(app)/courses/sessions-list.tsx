@@ -60,7 +60,8 @@ function Statut({ debut, fin }: { debut: Date; fin: Date }) {
   );
 }
 
-export default function SessionsList({ sessions }: { sessions: LigneSession[] }) {
+// modifiable : faux pour le conseiller pédagogique (pas de bouton Modifier)
+export default function SessionsList({ sessions, modifiable = true }: { sessions: LigneSession[]; modifiable?: boolean }) {
   if (sessions.length === 0) {
     return (
       <p className="rounded-lg border border-dashed border-border bg-surface-200 p-6 text-center text-sm text-ink-muted">
@@ -107,6 +108,7 @@ export default function SessionsList({ sessions }: { sessions: LigneSession[] })
                   <Statut debut={s.dateDebut} fin={s.dateFin} />
                 </td>
                 <td className="px-4 py-3 text-right whitespace-nowrap">
+                  {modifiable && (
                   <Link
                     href={s.editHref}
                     aria-label={`Modifier ${s.nom}`}
@@ -115,6 +117,7 @@ export default function SessionsList({ sessions }: { sessions: LigneSession[] })
                   >
                     <Pencil size={16} aria-hidden="true" />
                   </Link>
+                  )}
                   <Link
                     href={s.exportHref}
                     aria-label={`Exporter la liste des inscrits de ${s.nom}`}
@@ -150,6 +153,7 @@ export default function SessionsList({ sessions }: { sessions: LigneSession[] })
             <div className="mt-3">
               <Places inscrits={s.inscrits} capacite={s.capacite} />
             </div>
+            {modifiable && (
             <Link
               href={s.editHref}
               className="mt-4 mr-2 inline-flex h-10 items-center gap-2 rounded-md border border-border px-3 text-sm font-medium text-ink hover:bg-surface-100"
@@ -157,6 +161,7 @@ export default function SessionsList({ sessions }: { sessions: LigneSession[] })
               <Pencil size={16} aria-hidden="true" />
               Modifier
             </Link>
+            )}
             <Link
               href={s.exportHref}
               className="mt-4 inline-flex h-10 items-center gap-2 rounded-md border border-border px-3 text-sm font-medium text-ink hover:bg-surface-100"

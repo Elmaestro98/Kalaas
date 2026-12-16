@@ -19,7 +19,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen">
       <Sidebar
         role={membre.role}
-        footer={`${membre.utilisateur.nom} · ${ROLE_LABELS[membre.role]}`}
+        footer={`${membre.utilisateur.nom} · ${ROLE_LABELS[membre.roleReel]}`}
         libelleApprenants={apprenants}
       />
 

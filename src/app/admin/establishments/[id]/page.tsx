@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Ban, PlayCircle, UserCheck, UserX } from "lucide-react";
 import { exigerSuperAdmin } from "@/lib/tenant";
+import { LIBELLES_ROLES } from "@/lib/roles";
 import { chargerEtablissement, derniereProlongation } from "@/lib/plateforme-etablissement";
 import { chargerTarifs } from "@/lib/plateforme-revenu";
 import { formatDate, formatNombre } from "@/lib/format";
@@ -19,7 +20,7 @@ const STATUTS: Record<string, { label: string; ton: TonBadge }> = {
   ANNULE: { label: "Annulé", ton: "neutral" },
 };
 const OFFRES: Record<string, string> = { ESSENTIEL: "Essentiel", PRO: "Pro", PREMIUM: "Premium", CAMPUS: "Campus" };
-const ROLES: Record<string, string> = { DIRECTEUR: "Directeur", CAISSIER: "Caissier", FORMATEUR: "Formateur" };
+const ROLES = LIBELLES_ROLES;
 
 const jour = (d: Date) => d.toISOString().slice(0, 10);
 

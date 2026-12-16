@@ -59,6 +59,12 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
           <FileText size={18} aria-hidden="true" />
           Exporter PDF
         </a>
+        <Link
+          href={`/reports/direction?mois=${cle}`}
+          className="flex h-11 items-center gap-2 rounded-md bg-action px-4 font-medium text-on-action hover:bg-action-hover"
+        >
+          Rapport de direction
+        </Link>
       </div>
 
       <div className="mt-6 flex items-center gap-2">

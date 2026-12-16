@@ -72,7 +72,7 @@ export async function chargerATraiter(): Promise<ElementATraiter[]> {
       include: {
         abonnements: { orderBy: [{ fin: "desc" }, { createdAt: "desc" }], take: 1 },
         membres: {
-          where: { actif: true, role: "DIRECTEUR" },
+          where: { actif: true, role: { in: ["DIRECTEUR", "DIRECTEUR_GENERAL"] } },
           take: 1,
           select: { utilisateur: { select: { nom: true, email: true } } },
         },

@@ -18,7 +18,7 @@ function slug(texte: string) {
 // GET /grades/report-cards/pdf?session=ID&periode=1                → bulletins de toute la classe (une page par élève)
 // GET /grades/report-cards/pdf?session=ID&periode=1&inscription=ID → bulletin d'un seul élève
 export async function GET(request: NextRequest) {
-  const { institut, db } = await exigerRole("DIRECTEUR", "CAISSIER");
+  const { institut, db } = await exigerRole("DIRECTEUR", "CAISSIER", "CONSEILLER_PEDAGOGIQUE");
   const sessionId = request.nextUrl.searchParams.get("session");
   const periode = Number(request.nextUrl.searchParams.get("periode"));
   const inscriptionId = request.nextUrl.searchParams.get("inscription") ?? undefined;

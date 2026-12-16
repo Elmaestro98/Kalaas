@@ -2,6 +2,7 @@ import { createElement, type ReactElement } from "react";
 import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
 import type { NextRequest } from "next/server";
 import { exigerRole } from "@/lib/tenant";
+import { FINANCES_LECTURE } from "@/lib/roles";
 import { chargerRecu } from "@/lib/recu-donnees";
 import RecuPdf from "@/lib/pdf/recu-pdf";
 
@@ -15,7 +16,7 @@ const formateurHeure = new Intl.DateTimeFormat("fr-FR", {
 });
 
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { institut, db } = await exigerRole("DIRECTEUR", "CAISSIER");
+  const { institut, db } = await exigerRole(...FINANCES_LECTURE);
   const { id } = await params;
 
   // Filtré par établissement : impossible de télécharger le reçu d'un autre institut

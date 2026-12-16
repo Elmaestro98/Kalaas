@@ -4,6 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { flash } from "@/lib/flash";
 import { exigerRole } from "@/lib/tenant";
+import { SCOLARITE } from "@/lib/roles";
 
 const DECLENCHEURS = ["MANUELLE", "J_MOINS_3", "J_PLUS_1", "J_PLUS_7"] as const;
 
@@ -17,7 +18,7 @@ const schemaRelance = z.object({
 });
 
 export async function enregistrerRelance(donnees: z.input<typeof schemaRelance>): Promise<void> {
-  const { institut, membre, db } = await exigerRole("DIRECTEUR", "CAISSIER");
+  const { institut, membre, db } = await exigerRole(...SCOLARITE);
 
   const resultat = schemaRelance.safeParse(donnees);
   if (!resultat.success) {

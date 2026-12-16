@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { CheckCircle2, ChevronLeft, ChevronRight, Hourglass, Plus, Trash2 } from "lucide-react";
 import { exigerRole } from "@/lib/tenant";
 import { formatDate, formatFcfa } from "@/lib/format";
 import { lireMois } from "@/lib/heures-donnees";
@@ -8,7 +8,9 @@ import { LABEL_MODE, TON_MODE } from "@/lib/paiements";
 import Badge from "@/components/ui/badge";
 import CancelExpense from "./cancel-expense";
 import ConfirmAction from "@/components/ui/confirm-action";
-import { supprimerDepense } from "./actions";
+import { supprimerDepense, validerDepense } from "./actions";
+import RefuseExpense from "./refuse-expense";
+import { estValidateur } from "@/lib/validation-depenses";
 
 type ExpensesPageProps = {
   searchParams: Promise<{ mois?: string }>;
@@ -26,19 +28,27 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps) 
   const { mois } = await searchParams;
   const { debut, fin } = lireMois(mois);
 
-  const [depenses, clotures] = await Promise.all([
+  const [depenses, clotures, demandes, validateur] = await Promise.all([
     db.depense.findMany({
       where: { date: { gte: debut, lt: fin } },
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],
       include: {
         saisiePar: { include: { utilisateur: { select: { nom: true } } } },
         annuleePar: { include: { utilisateur: { select: { nom: true } } } },
+        projet: { select: { id: true, titre: true } },
       },
     }),
     db.clotureCaisse.findMany({
       where: { date: { gte: debut, lt: fin } },
       select: { caissierId: true, date: true },
     }),
+    // Demandes de dépense en attente de validation (tous mois confondus)
+    db.depense.findMany({
+      where: { statutValidation: "EN_ATTENTE", annuleeLe: null },
+      orderBy: { createdAt: "asc" },
+      include: { saisiePar: { include: { utilisateur: { select: { nom: true } } } } },
+    }),
+    estValidateur(db, membre),
   ]);
 
   // Une dépense en espèces d'une caisse clôturée ne peut plus être annulée
@@ -46,7 +56,8 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps) 
   const figee = (d: (typeof depenses)[number]) =>
     d.mode === "ESPECES" && caissesFermees.has(`${d.saisieParId}|${d.date.toISOString()}`);
 
-  const valides = depenses.filter((d) => !d.annuleeLe);
+  // Seules les dépenses validées et non annulées comptent
+  const valides = depenses.filter((d) => !d.annuleeLe && d.statutValidation === "VALIDEE");
   const total = valides.reduce((s, d) => s + d.montant, 0);
   const parCategorie = CATEGORIES_DEPENSE.map((c) => ({
     ...c,
@@ -71,6 +82,51 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps) 
           Nouvelle dépense
         </Link>
       </div>
+
+      {/* Demandes de grosses dépenses en attente de validation */}
+      {demandes.length > 0 && (
+        <section className="mt-6 rounded-lg border-2 border-warning/40 bg-surface-200 p-5">
+          <h2 className="flex items-center gap-2 font-semibold">
+            <Hourglass size={18} className="text-warning" aria-hidden="true" />
+            {validateur ? "Demandes de dépense à valider" : "Demandes de dépense en attente de validation"}
+            <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-bold text-warning">{demandes.length}</span>
+          </h2>
+          <p className="mt-0.5 text-xs text-ink-muted">
+            {validateur
+              ? "Une dépense validée est enregistrée à la date du jour et comptée en caisse ; refusée, elle n'est jamais comptée."
+              : "Elles ne sont pas comptées tant que la direction ne les a pas validées."}
+          </p>
+          <ul className="mt-3 divide-y divide-border">
+            {demandes.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+                <span className="min-w-44 flex-1">
+                  <span className="block font-medium">{d.description}</span>
+                  <span className="text-xs text-ink-muted">
+                    {LABEL_CATEGORIE[d.categorie]} · {LABEL_MODE[d.mode]} · demandée par {d.saisiePar.utilisateur.nom} le{" "}
+                    {formatDate(d.createdAt)}
+                  </span>
+                </span>
+                <span className="font-bold tabular-nums">{formatFcfa(d.montant)}</span>
+                {validateur && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ConfirmAction
+                      action={validerDepense}
+                      champs={{ id: d.id }}
+                      label="Valider"
+                      icone={<CheckCircle2 size={14} aria-hidden="true" />}
+                      message={`Valider la dépense « ${d.description} » de ${formatFcfa(d.montant)} ? Elle sera enregistrée aujourd'hui et comptée en caisse.`}
+                      labelConfirmer="Oui, valider"
+                      ton="neutre"
+                      taille="petite"
+                    />
+                    <RefuseExpense depenseId={d.id} />
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="mt-6 flex items-center gap-2">
         <Link
@@ -126,11 +182,16 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps) 
                   <span className="text-xs text-ink-muted">
                     {LABEL_CATEGORIE[d.categorie]} · saisie par {d.saisiePar.utilisateur.nom}
                     {d.reference && <> · réf. {d.reference}</>}
+                    {d.projet && <> · projet « {d.projet.titre} »</>}
                   </span>
                 </span>
+                {d.statutValidation === "EN_ATTENTE" && !d.annuleeLe && <Badge ton="warning">En attente</Badge>}
+                {d.statutValidation === "REFUSEE" && <Badge ton="danger">Refusée</Badge>}
                 <Badge ton={TON_MODE[d.mode]}>{LABEL_MODE[d.mode]}</Badge>
-                <span className="w-32 text-right font-bold tabular-nums">{formatFcfa(d.montant)}</span>
-                {estDirecteur && !d.annuleeLe && !figee(d) && <CancelExpense depenseId={d.id} />}
+                <span className={`w-32 text-right font-bold tabular-nums ${d.statutValidation === "VALIDEE" ? "" : "text-ink-muted"}`}>
+                  {formatFcfa(d.montant)}
+                </span>
+                {estDirecteur && !d.annuleeLe && d.statutValidation === "VALIDEE" && !figee(d) && <CancelExpense depenseId={d.id} />}
                 {estDirecteur && !d.annuleeLe && figee(d) && (
                   <span className="text-xs text-ink-muted" title="La caisse de ce jour est clôturée">
                     Caisse clôturée
@@ -148,6 +209,9 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps) 
                   />
                 )}
               </div>
+              {d.statutValidation === "REFUSEE" && (
+                <p className="mt-1 text-xs text-danger">Demande refusée · {d.motifRefus}</p>
+              )}
               {d.annuleeLe && (
                 <p className="mt-1 text-xs text-danger">
                   Annulée le {formatDate(d.annuleeLe)}
@@ -160,7 +224,8 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps) 
       )}
 
       <p className="mt-4 text-xs text-ink-muted">
-        Une dépense n&apos;est jamais supprimée : en cas d&apos;erreur, le directeur l&apos;annule avec un motif.
+        En cas d&apos;erreur, le directeur annule la dépense avec un motif (elle reste visible, barrée) ou la supprime
+        définitivement.
       </p>
     </div>
   );

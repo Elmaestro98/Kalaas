@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, FileDown } from "lucide-react";
 import { exigerRole } from "@/lib/tenant";
+import { NOTES, estPedagogie } from "@/lib/roles";
 import { estScolaire } from "@/lib/lmd";
 import { vocabulaire } from "@/lib/etablissement";
 import { classesPourNotes, matieresNotables } from "@/lib/notes-donnees";
@@ -24,9 +25,9 @@ type ReportCardsPageProps = {
 
 // Appréciations des professeurs, avis du conseil de classe et bulletins (écoles uniquement)
 export default async function ReportCardsPage({ searchParams }: ReportCardsPageProps) {
-  const { institut, membre, db } = await exigerRole("DIRECTEUR", "FORMATEUR");
+  const { institut, membre, db } = await exigerRole(...NOTES);
   const mots = vocabulaire(institut.typeEtablissement);
-  const estDirecteur = membre.role === "DIRECTEUR";
+  const estDirecteur = estPedagogie(membre.role);
   const params = await searchParams;
   const decoupage = institut.decoupageScolaire;
 

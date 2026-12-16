@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { exigerRole } from "@/lib/tenant";
+import { SCOLARITE } from "@/lib/roles";
 import { vocabulaire } from "@/lib/etablissement";
 import ConfirmAction from "@/components/ui/confirm-action";
 import { supprimerApprenant } from "../student-actions";
@@ -12,7 +13,7 @@ type EditStudentPageProps = {
 };
 
 export default async function EditStudentPage({ params }: EditStudentPageProps) {
-  const { institut, membre, db } = await exigerRole("DIRECTEUR", "CAISSIER");
+  const { institut, membre, db } = await exigerRole(...SCOLARITE);
   const mots = vocabulaire(institut.typeEtablissement);
   const { id } = await params;
 

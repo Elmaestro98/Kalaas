@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, Lock } from "lucide-react";
 import { exigerRole } from "@/lib/tenant";
+import { NOTES } from "@/lib/roles";
 import { vocabulaire } from "@/lib/etablissement";
 import { formatDate } from "@/lib/format";
 import { TYPES_EVALUATION, noteVersSaisie, type StatutNoteSaisie } from "@/lib/notes";
@@ -13,7 +14,7 @@ type EntryPageProps = {
 };
 
 export default async function EntryPage({ searchParams }: EntryPageProps) {
-  const { institut, membre, db } = await exigerRole("DIRECTEUR", "FORMATEUR");
+  const { institut, membre, db } = await exigerRole(...NOTES);
   const mots = vocabulaire(institut.typeEtablissement);
   const { evaluation: evaluationId } = await searchParams;
 

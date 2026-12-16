@@ -110,7 +110,7 @@ export async function listerEtablissements(filtres: { q?: string; statut?: strin
       type: i.typeEtablissement,
       creeLe: i.createdAt,
       suspendu: i.statut === "SUSPENDU",
-      directeur: i.membres.find((m) => m.role === "DIRECTEUR")?.utilisateur ?? null,
+      directeur: i.membres.find((m) => m.role === "DIRECTEUR" || m.role === "DIRECTEUR_GENERAL")?.utilisateur ?? null,
       membres: i.membres.length,
       apprenants: i._count.apprenants,
       abonnement,

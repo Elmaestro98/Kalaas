@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Search, Wallet } from "lucide-react";
 import { exigerRole } from "@/lib/tenant";
+import { SCOLARITE } from "@/lib/roles";
 import { vocabulaire } from "@/lib/etablissement";
 import { formatDate, formatFcfa, formatNombre } from "@/lib/format";
 import { lienWhatsApp } from "@/lib/telephone";
@@ -38,9 +39,10 @@ function couleurRetard(jours: number) {
 }
 
 export default async function UnpaidPage({ searchParams }: UnpaidPageProps) {
-  const { institut, membre, db } = await exigerRole("DIRECTEUR", "CAISSIER");
+  const { institut, membre, db } = await exigerRole(...SCOLARITE);
   const mots = vocabulaire(institut.typeEtablissement);
   const estDirecteur = membre.role === "DIRECTEUR";
+  const peutEncaisser = estDirecteur || membre.role === "CAISSIER";
   const params = await searchParams;
 
   const onglet: Onglet =
@@ -259,13 +261,15 @@ export default async function UnpaidPage({ searchParams }: UnpaidPageProps) {
                           variante="secondaire"
                         />
                       )}
-                      <Link
-                        href={`/payments/new?apprenant=${d.apprenant.id}`}
-                        className="flex h-10 items-center gap-2 rounded-md bg-gold-500 px-3 text-sm font-medium text-navy-900 hover:opacity-90"
-                      >
-                        <Wallet size={16} aria-hidden="true" />
-                        Encaisser
-                      </Link>
+                      {peutEncaisser && (
+                        <Link
+                          href={`/payments/new?apprenant=${d.apprenant.id}`}
+                          className="flex h-10 items-center gap-2 rounded-md bg-gold-500 px-3 text-sm font-medium text-navy-900 hover:opacity-90"
+                        >
+                          <Wallet size={16} aria-hidden="true" />
+                          Encaisser
+                        </Link>
+                      )}
                     </div>
                   </li>
                 );

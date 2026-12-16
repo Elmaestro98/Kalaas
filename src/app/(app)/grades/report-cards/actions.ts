@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { flash } from "@/lib/flash";
-import { getContexte } from "@/lib/tenant";
+import { exigerRole } from "@/lib/tenant";
+import { NOTES, estPedagogie } from "@/lib/roles";
 import { estScolaire } from "@/lib/lmd";
 import { peutNoter } from "@/lib/notes-donnees";
 import {
@@ -25,7 +26,7 @@ const NIVEAUX_VALIDES = new Set<string>(NIVEAUX_ACQUISITION.map((n) => n.valeur)
 
 // Enregistre les appréciations d'une matière (professeur) ou du conseil de classe (direction) pour une période
 export async function enregistrerAppreciations(etat: EtatAppreciations, formData: FormData): Promise<EtatAppreciations> {
-  const { institut, membre, db } = await getContexte();
+  const { institut, membre, db } = await exigerRole(...NOTES);
   const echec = (erreur: string): EtatAppreciations => ({ erreur, enregistre: etat.enregistre });
 
   const sessionId = String(formData.get("sessionId") ?? "");
@@ -44,7 +45,7 @@ export async function enregistrerAppreciations(etat: EtatAppreciations, formData
   // Préscolaire : le professeur choisit aussi le niveau d'acquisition de la compétence
   const competences = !conseil && parCompetences(session.formation.cycle);
   if (conseil) {
-    if (membre.role !== "DIRECTEUR") return echec("Seule la direction rédige l'avis du conseil de classe.");
+    if (!estPedagogie(membre.role)) return echec("Seule la direction rédige l'avis du conseil de classe.");
   } else {
     const matiere = await db.matiere.findFirst({ where: { id: cible, formationId: session.formationId } });
     if (!matiere) return echec("Matière introuvable.");

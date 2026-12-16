@@ -10,7 +10,13 @@ import { MODES_PAIEMENT, referenceObligatoire, type ModePaiementSaisie } from "@
 
 const etatInitial: EtatDepense = { erreurs: {}, erreurGenerale: null };
 
-export default function ExpenseForm({ aujourdhui }: { aujourdhui: string }) {
+export default function ExpenseForm({
+  aujourdhui,
+  projets = [],
+}: {
+  aujourdhui: string;
+  projets?: { id: string; titre: string }[];
+}) {
   const [etat, envoyer, enCours] = useActionState(enregistrerDepense, etatInitial);
   const [montant, setMontant] = useState(0);
   const [mode, setMode] = useState<ModePaiementSaisie>("ESPECES");
@@ -20,6 +26,7 @@ export default function ExpenseForm({ aujourdhui }: { aujourdhui: string }) {
   const [date, setDate] = useState(aujourdhui);
   const [description, setDescription] = useState("");
   const [reference, setReference] = useState("");
+  const [projetId, setProjetId] = useState("");
   const { erreurs } = etat;
 
   return (
@@ -90,6 +97,19 @@ export default function ExpenseForm({ aujourdhui }: { aujourdhui: string }) {
           className={classeChamp(erreurs.description)}
         />
       </Field>
+
+      {projets.length > 0 && (
+        <Field id="projetId" label="Projet" hint="Facultatif : la dépense s'ajoute au budget dépensé du projet">
+          <select id="projetId" name="projetId" value={projetId} onChange={(e) => setProjetId(e.target.value)} className={classeChamp()}>
+            <option value="">Aucun projet</option>
+            {projets.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.titre}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
 
       <fieldset>
         <legend className="mb-1.5 text-sm font-medium">

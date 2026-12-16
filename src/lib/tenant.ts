@@ -45,7 +45,12 @@ export const getContexte = cache(async () => {
 
   noterActivite(membre.utilisateurId, institut.id);
 
-  return { institut, membre, db: dbInstitut(institut.id) };
+  // Le Directeur général a les droits du Directeur : son rôle est ramené à « DIRECTEUR » pour tous les
+  // contrôles d'accès ; « roleReel » garde son vrai rôle pour l'affichage.
+  const roleReel = membre.role;
+  const role: Role = roleReel === "DIRECTEUR_GENERAL" ? "DIRECTEUR" : roleReel;
+
+  return { institut, membre: { ...membre, role, roleReel }, db: dbInstitut(institut.id) };
 });
 
 // Administration de la plateforme (/admin) : réservée aux comptes « super administrateur ».

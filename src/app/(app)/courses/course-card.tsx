@@ -16,6 +16,7 @@ type CourseCardProps = {
   nbMensualites: number;
   nbSessions: number;
   nbMatieres: number;
+  modifiable?: boolean; // faux : pas de lien Modifier ni Ouvrir une session (consultation)
 };
 
 export default function CourseCard({
@@ -28,6 +29,7 @@ export default function CourseCard({
   prixTotal,
   nbMensualites,
   nbSessions,
+  modifiable = true,
   nbMatieres,
 }: CourseCardProps) {
   const total = fraisInscription + prixTotal;
@@ -44,6 +46,7 @@ export default function CourseCard({
               {intitule}
             </Link>
           </h2>
+          {modifiable && (
           <Link
             href={`/courses/${id}/edit`}
             aria-label={`Modifier ${intitule}`}
@@ -52,6 +55,7 @@ export default function CourseCard({
           >
             <Pencil size={16} aria-hidden="true" />
           </Link>
+          )}
           {aDesNiveaux(cycle) ? (
             <Badge ton={CYCLES[cycle].ton}>{codeNiveau(cycle, niveau)}</Badge>
           ) : (
@@ -88,10 +92,17 @@ export default function CourseCard({
           <Link href={`/courses/${id}`} className="font-semibold">
             Programme · {nbMatieres} matière{nbMatieres > 1 ? "s" : ""}
           </Link>
-          <Link href={`/courses/sessions/new?formation=${id}`} className="text-ink-muted hover:text-ink">
-            {nbSessions} {estScolaire(cycle) ? "classe" : estSante(cycle) ? "cohorte" : "session"}
-            {nbSessions > 1 ? "s" : ""} · ouvrir →
-          </Link>
+          {modifiable ? (
+            <Link href={`/courses/sessions/new?formation=${id}`} className="text-ink-muted hover:text-ink">
+              {nbSessions} {estScolaire(cycle) ? "classe" : estSante(cycle) ? "cohorte" : "session"}
+              {nbSessions > 1 ? "s" : ""} · ouvrir →
+            </Link>
+          ) : (
+            <span className="text-ink-muted">
+              {nbSessions} {estScolaire(cycle) ? "classe" : estSante(cycle) ? "cohorte" : "session"}
+              {nbSessions > 1 ? "s" : ""}
+            </span>
+          )}
         </div>
         <Link
           href={`/courses/${encodeURIComponent(id)}/students/export`}

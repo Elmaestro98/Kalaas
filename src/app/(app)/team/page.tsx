@@ -87,7 +87,7 @@ export default async function TeamPage() {
                     </div>
 
                     {estMoi || !m.actif ? (
-                      <Badge ton={m.role === "DIRECTEUR" ? "gold" : "neutral"}>{ROLE_LABELS[m.role]}</Badge>
+                      <Badge ton={m.role === "DIRECTEUR" || m.role === "DIRECTEUR_GENERAL" ? "gold" : "neutral"}>{ROLE_LABELS[m.role]}</Badge>
                     ) : (
                       <RoleSelect membreId={m.id} role={m.role} nom={m.utilisateur.nom} />
                     )}

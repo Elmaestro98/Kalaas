@@ -148,7 +148,7 @@ export async function chargerTableauPlateforme(periode: PeriodePlateforme) {
   }
 
   const lignes: LigneEtablissement[] = etablissements.map((e) => {
-    const directeur = e.membres.find((m) => m.role === "DIRECTEUR")?.utilisateur ?? null;
+    const directeur = e.membres.find((m) => m.role === "DIRECTEUR" || m.role === "DIRECTEUR_GENERAL")?.utilisateur ?? null;
     const abonnement = e.abonnements[0];
     return {
       id: e.id,

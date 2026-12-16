@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { exigerRole } from "@/lib/tenant";
+import { SCOLARITE } from "@/lib/roles";
 import { lirePhotoApprenant } from "@/lib/photo-apprenants";
 import sharp from "sharp";
 
@@ -9,7 +10,7 @@ const entetesCache = (etag: string) => ({
 });
 
 export async function GET(request: Request, { params }: RouteContext<"/students/[id]/photo">) {
-  const { institut, db } = await exigerRole("DIRECTEUR", "CAISSIER");
+  const { institut, db } = await exigerRole(...SCOLARITE);
   const { id } = await params;
   const apprenant = await db.apprenant.findFirst({
     where: { id },

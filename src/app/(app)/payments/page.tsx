@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Lock, Plus } from "lucide-react";
 import { exigerRole } from "@/lib/tenant";
+import { FINANCES_LECTURE } from "@/lib/roles";
 import { formatDate, formatFcfa, formatNombre } from "@/lib/format";
 import { dateDuJour } from "@/lib/echeancier";
 import { LABEL_MODE, MODES_PAIEMENT, TON_MODE } from "@/lib/paiements";
@@ -17,7 +18,8 @@ const formateurHeure = new Intl.DateTimeFormat("fr-FR", {
 });
 
 export default async function PaymentsPage({ searchParams }: PaymentsPageProps) {
-  const { db } = await exigerRole("DIRECTEUR", "CAISSIER");
+  const { db, membre } = await exigerRole(...FINANCES_LECTURE);
+  const peutEncaisser = membre.role === "DIRECTEUR" || membre.role === "CAISSIER";
   const { jour } = await searchParams;
 
   const aujourdhui = dateDuJour().toISOString().slice(0, 10);
@@ -71,6 +73,8 @@ export default async function PaymentsPage({ searchParams }: PaymentsPageProps) 
             Afficher
           </button>
         </form>
+        {peutEncaisser && (
+        <>
         <Link
           href="/payments/closing"
           className="flex h-11 items-center gap-2 rounded-md border border-border bg-surface-200 px-4 font-medium text-ink hover:bg-surface-100"
@@ -85,6 +89,8 @@ export default async function PaymentsPage({ searchParams }: PaymentsPageProps) 
           <Plus size={18} aria-hidden="true" />
           Nouvel encaissement
         </Link>
+        </>
+        )}
       </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { flash } from "@/lib/flash";
 import { exigerRole } from "@/lib/tenant";
+import { PEDAGOGIE } from "@/lib/roles";
 import type { DbInstitut } from "@/lib/prisma";
 
 const schemaAffectation = z.object({
@@ -25,7 +26,7 @@ export async function enregistrerAffectation(
   etat: EtatAffectation,
   formData: FormData,
 ): Promise<EtatAffectation> {
-  const { institut, db } = await exigerRole("DIRECTEUR");
+  const { institut, db } = await exigerRole(...PEDAGOGIE);
 
   const resultat = schemaAffectation.safeParse(Object.fromEntries(formData));
   if (!resultat.success) {
@@ -88,7 +89,7 @@ async function affecter(
 // « Reprendre le programme » : affecte d'un coup chaque matière non encore affectée
 // à son professeur habituel, avec le volume horaire prévu au programme
 export async function appliquerProgramme(formData: FormData): Promise<void> {
-  const { institut, db } = await exigerRole("DIRECTEUR");
+  const { institut, db } = await exigerRole(...PEDAGOGIE);
   const sessionId = String(formData.get("sessionId") ?? "");
 
   const session = await db.session.findFirst({ where: { id: sessionId } });
@@ -115,7 +116,7 @@ export async function appliquerProgramme(formData: FormData): Promise<void> {
 }
 
 export async function supprimerAffectation(formData: FormData): Promise<void> {
-  const { db } = await exigerRole("DIRECTEUR");
+  const { db } = await exigerRole(...PEDAGOGIE);
   const id = String(formData.get("id") ?? "");
 
   const affectation = await db.affectation.findFirst({ where: { id } });

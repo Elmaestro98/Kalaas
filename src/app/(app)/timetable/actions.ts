@@ -4,6 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { flash } from "@/lib/flash";
 import { exigerRole } from "@/lib/tenant";
+import { PEDAGOGIE } from "@/lib/roles";
 import { JOURS, formatHeure, heureVersMinutes } from "@/lib/emploi-du-temps";
 import { nomEnseignant } from "@/lib/enseignants";
 
@@ -43,7 +44,7 @@ export type EtatCreneau = {
 };
 
 export async function ajouterCreneau(_etat: EtatCreneau, formData: FormData): Promise<EtatCreneau> {
-  const { institut, db } = await exigerRole("DIRECTEUR");
+  const { institut, db } = await exigerRole(...PEDAGOGIE);
   const echec = (e: Partial<EtatCreneau>): EtatCreneau => ({
     erreurs: {},
     erreurGenerale: null,
@@ -144,7 +145,7 @@ export async function ajouterCreneau(_etat: EtatCreneau, formData: FormData): Pr
 }
 
 export async function supprimerCreneau(formData: FormData): Promise<void> {
-  const { db } = await exigerRole("DIRECTEUR");
+  const { db } = await exigerRole(...PEDAGOGIE);
   const id = String(formData.get("id") ?? "");
 
   const creneau = await db.creneau.findFirst({ where: { id } });
@@ -157,7 +158,7 @@ export async function supprimerCreneau(formData: FormData): Promise<void> {
 }
 
 export async function modifierCreneau(_etat: EtatCreneau, formData: FormData): Promise<EtatCreneau> {
-  const { db } = await exigerRole("DIRECTEUR");
+  const { db } = await exigerRole(...PEDAGOGIE);
   const id = String(formData.get("id") ?? "");
   const echec = (e: Partial<EtatCreneau>): EtatCreneau => ({
     erreurs: {},

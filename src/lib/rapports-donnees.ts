@@ -75,7 +75,7 @@ export async function rapportDuMois(db: DbInstitut, debut: Date, fin: Date, cle:
     }),
     db.depense.groupBy({
       by: ["categorie"],
-      where: { annuleeLe: null, date: periode },
+      where: { annuleeLe: null, statutValidation: "VALIDEE", date: periode },
       _sum: { montant: true },
     }),
   ]);
@@ -151,7 +151,7 @@ export async function evolution(db: DbInstitut, fin: Date, nombreMois: number): 
       select: { payeeLe: true, montantNet: true },
     }),
     db.depense.findMany({
-      where: { annuleeLe: null, date: { gte: debut, lt: fin } },
+      where: { annuleeLe: null, statutValidation: "VALIDEE", date: { gte: debut, lt: fin } },
       select: { date: true, montant: true },
     }),
   ]);

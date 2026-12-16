@@ -2,6 +2,7 @@ import { createElement, type ReactElement } from "react";
 import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
 import type { NextRequest } from "next/server";
 import { exigerRole } from "@/lib/tenant";
+import { SCOLARITE } from "@/lib/roles";
 import type { ContenuDocument } from "@/lib/documents";
 import AttestationPdf from "@/lib/pdf/attestation-pdf";
 import { lireAssetEtablissement } from "@/lib/assets-etablissement";
@@ -26,7 +27,7 @@ async function imageEnDataUrl(
 
 // Retélécharge un document déjà délivré (même numéro, même contenu figé)
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { institut, db } = await exigerRole("DIRECTEUR", "CAISSIER");
+  const { institut, db } = await exigerRole(...SCOLARITE);
   const { id } = await params;
 
   // Filtré par établissement : impossible de télécharger le document d'un autre institut

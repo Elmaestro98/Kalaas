@@ -9,7 +9,18 @@ import { isClerkAPIResponseError } from "@clerk/nextjs/errors";
 import { exigerRole } from "@/lib/tenant";
 import type { DbInstitut } from "@/lib/prisma";
 
-const ROLES = ["DIRECTEUR", "CAISSIER", "FORMATEUR"] as const;
+const ROLES = [
+  "DIRECTEUR",
+  "CAISSIER",
+  "FORMATEUR",
+  "DIRECTEUR_GENERAL",
+  "ASSISTANT_DIRECTION",
+  "CHARGE_PROJETS",
+  "CONSEILLER_PEDAGOGIQUE",
+] as const;
+// Directeur et Directeur général : il en faut toujours au moins un actif
+const DIRECTION = ["DIRECTEUR", "DIRECTEUR_GENERAL"] as const;
+const estDirection = (role: string) => (DIRECTION as readonly string[]).includes(role);
 
 // ─── Inviter un membre ─────────────────────────────
 
@@ -116,7 +127,7 @@ export async function revoquerInvitation(formData: FormData): Promise<void> {
 // ─── Changer le rôle / l'accès d'un membre ─────────
 
 async function nombreDirecteursActifs(db: DbInstitut) {
-  return db.membre.count({ where: { role: "DIRECTEUR", actif: true } });
+  return db.membre.count({ where: { role: { in: [...DIRECTION] }, actif: true } });
 }
 
 export async function changerRole(formData: FormData): Promise<void> {
@@ -132,7 +143,7 @@ export async function changerRole(formData: FormData): Promise<void> {
     return;
   }
   // L'établissement garde toujours au moins un directeur actif
-  if (cible.role === "DIRECTEUR" && role.data !== "DIRECTEUR" && (await nombreDirecteursActifs(db)) <= 1) {
+  if (estDirection(cible.role) && !estDirection(role.data) && (await nombreDirecteursActifs(db)) <= 1) {
     return;
   }
 
@@ -152,7 +163,7 @@ export async function basculerAcces(formData: FormData): Promise<void> {
   if (!cible) {
     return;
   }
-  if (cible.actif && cible.role === "DIRECTEUR" && (await nombreDirecteursActifs(db)) <= 1) {
+  if (cible.actif && estDirection(cible.role) && (await nombreDirecteursActifs(db)) <= 1) {
     return;
   }
 

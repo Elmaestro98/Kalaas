@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CheckCheck, ChevronLeft, ChevronRight, ClipboardCheck } from "lucide-react";
-import { getContexte } from "@/lib/tenant";
+import { exigerRole } from "@/lib/tenant";
+import { VIE_SCOLAIRE } from "@/lib/roles";
 import { dateDuJour } from "@/lib/echeancier";
 import { formatHeure, JOURS } from "@/lib/emploi-du-temps";
 import { chargerCoursDuJour } from "@/lib/presences-donnees";
@@ -21,7 +22,7 @@ const formateurDateLongue = new Intl.DateTimeFormat("fr-FR", {
 });
 
 export default async function AttendancePage({ searchParams }: AttendancePageProps) {
-  const { membre, db } = await getContexte();
+  const { membre, db } = await exigerRole(...VIE_SCOLAIRE);
   const params = await searchParams;
 
   const aujourdhui = dateDuJour();

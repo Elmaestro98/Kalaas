@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, FileDown } from "lucide-react";
 import { exigerRole } from "@/lib/tenant";
+import { PEDAGOGIE } from "@/lib/roles";
 import { vocabulaire } from "@/lib/etablissement";
 import { LIBELLE_DECISION, SEUIL_VALIDATION, bilanAnnuelLmd, formatNote } from "@/lib/notes";
 import { chargerResultatsClasse, classesPourNotes, cleSemestre } from "@/lib/notes-donnees";
@@ -29,7 +30,7 @@ function Note({ valeur, provisoire }: { valeur: number | null; provisoire?: bool
 }
 
 export default async function ResultsPage({ searchParams }: ResultsPageProps) {
-  const { institut, membre, db } = await exigerRole("DIRECTEUR");
+  const { institut, membre, db } = await exigerRole(...PEDAGOGIE);
   const mots = vocabulaire(institut.typeEtablissement);
   const params = await searchParams;
 

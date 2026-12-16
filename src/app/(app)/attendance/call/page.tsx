@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { getContexte } from "@/lib/tenant";
+import { exigerRole } from "@/lib/tenant";
+import { VIE_SCOLAIRE } from "@/lib/roles";
 import { vocabulaire } from "@/lib/etablissement";
 import { formatDate } from "@/lib/format";
 import { formatHeure } from "@/lib/emploi-du-temps";
@@ -15,7 +16,7 @@ type CallPageProps = {
 };
 
 export default async function CallPage({ searchParams }: CallPageProps) {
-  const { institut, membre, db } = await getContexte();
+  const { institut, membre, db } = await exigerRole(...VIE_SCOLAIRE);
   const mots = vocabulaire(institut.typeEtablissement);
   const params = await searchParams;
   const date = lireDate(params.date);

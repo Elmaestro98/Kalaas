@@ -38,6 +38,15 @@ const MODELES_INSTITUT = new Set<string>([
   "CodeActivationApprenant",
   "Formation",
   "Session",
+  "Projet",
+  "TacheProjet",
+  "RendezVous",
+  "PieceDossier",
+  "PieceApprenant",
+  "Courrier",
+  "CompteurCourrier",
+  "SuiviPedagogique",
+  "VisiteClasse",
   "Apprenant",
   "Inscription",
   "Echeance",
@@ -56,6 +65,9 @@ const MODELES_INSTITUT = new Set<string>([
   "ModeleRelance",
   "Relance",
   "JournalAudit",
+  // Pas lus via le client filtré aujourd'hui : ajoutés par précaution
+  "Abonnement",
+  "ActiviteJour",
 ]);
 
 type ArgsRequete = {

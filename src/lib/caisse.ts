@@ -31,7 +31,7 @@ export async function bilanCaissier(db: DbInstitut, caissierId: string, date: Da
       select: { mode: true, montant: true, annulation: { select: { id: true } } },
     }),
     db.depense.aggregate({
-      where: { saisieParId: caissierId, mode: "ESPECES", annuleeLe: null, date },
+      where: { saisieParId: caissierId, mode: "ESPECES", annuleeLe: null, statutValidation: "VALIDEE", date },
       _sum: { montant: true },
       _count: true,
     }),
@@ -89,7 +89,7 @@ export async function membresAvecCaisse(db: DbInstitut, date: Date): Promise<{ i
       select: { caissier: selection },
     }),
     db.depense.findMany({
-      where: { date, mode: "ESPECES" },
+      where: { date, mode: "ESPECES", statutValidation: "VALIDEE" },
       distinct: ["saisieParId"],
       select: { saisiePar: selection },
     }),

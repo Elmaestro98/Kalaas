@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Search } from "lucide-react";
 import { exigerRole } from "@/lib/tenant";
+import { SCOLARITE } from "@/lib/roles";
 import { dateDuJour } from "@/lib/echeancier";
 import { codeNiveau, niveauSuivant } from "@/lib/lmd";
 import { vocabulaire, type Vocabulaire } from "@/lib/etablissement";
@@ -34,7 +35,7 @@ function Onglets({ reinscription, mots }: { reinscription: boolean; mots: Vocabu
 }
 
 export default async function NewEnrollmentPage({ searchParams }: NewEnrollmentPageProps) {
-  const { institut, db } = await exigerRole("DIRECTEUR", "CAISSIER");
+  const { institut, db } = await exigerRole(...SCOLARITE);
   const mots = vocabulaire(institut.typeEtablissement);
   const { session: sessionDemandee, apprenant: apprenantId, mode, q = "" } = await searchParams;
   const reinscription = mode === "reinscription" || Boolean(apprenantId);

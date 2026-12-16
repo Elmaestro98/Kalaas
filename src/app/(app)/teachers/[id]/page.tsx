@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarDays, Download, Link2, MessageCircle, Send } from "lucide-react";
 import { exigerRole } from "@/lib/tenant";
+import { PROFESSEURS_LECTURE } from "@/lib/roles";
 import { dateDuJour } from "@/lib/echeancier";
 import { formatFcfa } from "@/lib/format";
 import {
@@ -25,7 +26,7 @@ type TeacherPageProps = {
 };
 
 export default async function TeacherPage({ params }: TeacherPageProps) {
-  const { institut, membre, db } = await exigerRole("DIRECTEUR", "CAISSIER");
+  const { institut, membre, db } = await exigerRole(...PROFESSEURS_LECTURE);
   const estDirecteur = membre.role === "DIRECTEUR";
   const { id } = await params;
 

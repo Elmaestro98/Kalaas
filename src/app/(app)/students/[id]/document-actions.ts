@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { flash } from "@/lib/flash";
 import { z } from "zod";
 import { getContexte } from "@/lib/tenant";
+import { SCOLARITE } from "@/lib/roles";
 import { CYCLES, aDesNiveaux, codeNiveau } from "@/lib/lmd";
 import { compter, tauxAssiduite } from "@/lib/presences";
 import { formaterNumeroDocument, refusDocument, type ContenuDocument } from "@/lib/documents";
@@ -23,7 +24,7 @@ const jour = (d: Date) => d.toISOString().slice(0, 10);
 
 export async function delivrerDocument(_etat: EtatDocument, formData: FormData): Promise<EtatDocument> {
   const { institut, membre, db } = await getContexte();
-  if (membre.role !== "DIRECTEUR" && membre.role !== "CAISSIER") {
+  if (!SCOLARITE.includes(membre.role)) {
     return { erreur: "Seuls la direction et la scolarité délivrent des documents.", document: null };
   }
 

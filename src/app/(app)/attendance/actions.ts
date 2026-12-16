@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { flash } from "@/lib/flash";
 import { redirect } from "next/navigation";
-import { getContexte } from "@/lib/tenant";
+import { exigerRole } from "@/lib/tenant";
+import { VIE_SCOLAIRE } from "@/lib/roles";
 import { dateDuJour } from "@/lib/echeancier";
 import { JOURS_RATTRAPAGE_FORMATEUR, dateIso, jourDeDate, lireDate, type StatutPresence } from "@/lib/presences";
 
@@ -13,7 +14,7 @@ const JOUR_MS = 86_400_000;
 export type EtatAppel = { erreur: string | null };
 
 export async function enregistrerAppel(_etat: EtatAppel, formData: FormData): Promise<EtatAppel> {
-  const { institut, membre, db } = await getContexte();
+  const { institut, membre, db } = await exigerRole(...VIE_SCOLAIRE);
 
   const creneauId = String(formData.get("creneauId") ?? "");
   const date = lireDate(String(formData.get("date") ?? ""));
@@ -25,6 +26,10 @@ export async function enregistrerAppel(_etat: EtatAppel, formData: FormData): Pr
   const creneau = await db.creneau.findFirst({ where: { id: creneauId }, include: { session: true } });
   if (!creneau) {
     return { erreur: "Cours introuvable." };
+  }
+
+  if (membre.role === "ASSISTANT_DIRECTION") {
+    return { erreur: "Votre rôle permet de consulter les présences, pas de faire l'appel." };
   }
 
   // Qui peut faire l'appel : direction et scolarité pour tous les cours,

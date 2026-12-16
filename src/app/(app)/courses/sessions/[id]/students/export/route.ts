@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { exigerRole } from "@/lib/tenant";
+import { PEDAGOGIE } from "@/lib/roles";
 
 const dateFr = new Intl.DateTimeFormat("fr-FR", {
   day: "2-digit",
@@ -20,7 +21,7 @@ function nomFichier(nom: string) {
 }
 
 export async function GET(_request: Request, { params }: RouteContext<"/courses/sessions/[id]/students/export">) {
-  const { institut, db } = await exigerRole("DIRECTEUR");
+  const { institut, db } = await exigerRole(...PEDAGOGIE);
   const { id } = await params;
   const session = await db.session.findFirst({
     where: { id },

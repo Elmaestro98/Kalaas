@@ -6,7 +6,13 @@ import { formatFcfa } from "@/lib/format";
 import ExpenseForm from "./expense-form";
 
 export default async function NewExpensePage() {
-  const { institut, membre } = await exigerRole("DIRECTEUR", "CAISSIER");
+  const { institut, membre, db } = await exigerRole("DIRECTEUR", "CAISSIER");
+  // Projets auxquels une dépense peut être imputée (non terminés)
+  const projets = await db.projet.findMany({
+    where: { statut: { not: "TERMINE" } },
+    orderBy: { titre: "asc" },
+    select: { id: true, titre: true },
+  });
   const plafond = membre.role === "CAISSIER" ? institut.plafondDepenseCaissier : null;
 
   return (
@@ -30,7 +36,7 @@ export default async function NewExpensePage() {
             </p>
           )}
           <div className="mt-6 rounded-lg border border-border bg-surface-200 p-5 lg:p-6">
-            <ExpenseForm aujourdhui={dateDuJour().toISOString().slice(0, 10)} />
+            <ExpenseForm aujourdhui={dateDuJour().toISOString().slice(0, 10)} projets={projets} />
           </div>
         </>
       )}

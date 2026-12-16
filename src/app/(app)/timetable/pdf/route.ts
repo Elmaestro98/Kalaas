@@ -1,7 +1,8 @@
 import { createElement, type ReactElement } from "react";
 import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
 import type { NextRequest } from "next/server";
-import { getContexte } from "@/lib/tenant";
+import { exigerRole } from "@/lib/tenant";
+import { VIE_SCOLAIRE } from "@/lib/roles";
 import { chargerEmploiDuTemps, type Vue } from "@/lib/emploi-du-temps-donnees";
 import EmploiDuTempsPdf from "@/lib/pdf/emploi-du-temps-pdf";
 
@@ -30,7 +31,7 @@ function nomDeFichier(texte: string): string {
 }
 
 export async function GET(request: NextRequest) {
-  const { institut, membre, db } = await getContexte();
+  const { institut, membre, db } = await exigerRole(...VIE_SCOLAIRE);
 
   const params = request.nextUrl.searchParams;
   const vueDemandee = params.get("vue");

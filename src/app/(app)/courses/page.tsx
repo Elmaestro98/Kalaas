@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Archive, BookOpen, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { exigerRole } from "@/lib/tenant";
+import { PEDAGOGIE } from "@/lib/roles";
 import { CYCLES, ORDRE_CYCLES } from "@/lib/lmd";
 import CourseCard from "./course-card";
 import SessionsList, { type LigneSession } from "./sessions-list";
@@ -10,7 +11,9 @@ import { restaurerFormation, supprimerFormation } from "./actions";
 import { restaurerSession, supprimerSession } from "./sessions/actions";
 
 export default async function CoursesPage() {
-  const { db } = await exigerRole("DIRECTEUR");
+  const { db, membre } = await exigerRole(...PEDAGOGIE);
+  // Catalogue, tarifs et sessions : direction uniquement (le conseiller pédagogique consulte)
+  const estDirecteur = membre.role === "DIRECTEUR";
 
   const [formations, sessions, formationsArchivees, sessionsArchivees] = await Promise.all([
     db.formation.findMany({
@@ -72,7 +75,7 @@ export default async function CoursesPage() {
             {sessions.length} session{sessions.length > 1 ? "s" : ""}
           </p>
         </div>
-        {formations.length > 0 && (
+        {estDirecteur && formations.length > 0 && (
           <div className="flex flex-wrap gap-3">
             <Link
               href="/courses/sessions/new"
@@ -102,6 +105,7 @@ export default async function CoursesPage() {
             Créez une formation courte, ou les niveaux de vos Licences et Masters : leur tarif servira à
             générer l&apos;échéancier de chaque apprenant.
           </p>
+          {estDirecteur && (
           <Link
             href="/courses/new"
             className="mt-6 flex h-11 items-center gap-2 rounded-md bg-action px-5 font-medium text-on-action hover:bg-action-hover"
@@ -109,6 +113,7 @@ export default async function CoursesPage() {
             <Plus size={18} aria-hidden="true" />
             Créer une formation
           </Link>
+          )}
         </div>
       ) : (
         groupes.map((groupe) => (
@@ -124,6 +129,7 @@ export default async function CoursesPage() {
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {groupe.formations.map((formation) => (
                 <CourseCard
+                  modifiable={estDirecteur}
                   key={formation.id}
                   id={formation.id}
                   intitule={formation.intitule}
@@ -145,11 +151,11 @@ export default async function CoursesPage() {
       {formations.length > 0 && (
         <section className="mt-10">
           <h2 className="mb-4 text-lg font-semibold">Sessions</h2>
-          <SessionsList sessions={lignesSessions} />
+          <SessionsList sessions={lignesSessions} modifiable={estDirecteur} />
         </section>
       )}
 
-      {(formationsArchivees.length > 0 || sessionsArchivees.length > 0) && (
+      {estDirecteur && (formationsArchivees.length > 0 || sessionsArchivees.length > 0) && (
         <details className="mt-10 rounded-lg border border-border bg-surface-200 p-5">
           <summary className="flex cursor-pointer items-center gap-2 font-semibold">
             <Archive size={18} aria-hidden="true" />

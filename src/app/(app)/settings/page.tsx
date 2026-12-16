@@ -10,6 +10,8 @@ import ConfirmAction from "@/components/ui/confirm-action";
 import AcademicYearForm from "./academic-year-form";
 import PrefixForm from "./prefix-form";
 import ExpenseLimitForm from "./expense-limit-form";
+import ExpenseApprovalForm from "./expense-approval-form";
+import { roleValidateur } from "@/lib/validation-depenses";
 import SchoolTermForm from "./school-term-form";
 import TermDatesForm from "./term-dates-form";
 import { libellePeriode, nbPeriodes, proposerDatesPeriodes, type DatesPeriode } from "@/lib/bulletins";
@@ -20,6 +22,7 @@ export default async function SettingsPage() {
   const { institut, db } = await exigerRole("DIRECTEUR");
   const mots = vocabulaire(institut.typeEtablissement);
 
+  const validateur = await roleValidateur(db);
   const [annees, salles] = await Promise.all([
     db.anneeAcademique.findMany({
       orderBy: { dateDebut: "desc" },
@@ -263,6 +266,18 @@ export default async function SettingsPage() {
           saisir.
         </p>
         <ExpenseLimitForm plafondActuel={institut.plafondDepenseCaissier ?? null} />
+      </section>
+
+      <section className="mt-6 rounded-lg border border-border bg-surface-200 p-5 lg:p-6">
+        <h2 className="font-semibold">Validation des grosses dépenses</h2>
+        <p className="mt-1 mb-4 text-sm text-ink-muted">
+          Les dépenses importantes passent par {validateur === "DIRECTEUR_GENERAL" ? "le Directeur général" : "le Directeur"}{" "}
+          avant d&apos;être comptées. Ses propres dépenses sont comptées directement.
+        </p>
+        <ExpenseApprovalForm
+          seuilActuel={institut.seuilValidationDepense ?? null}
+          validateur={validateur === "DIRECTEUR_GENERAL" ? "le Directeur général" : "le Directeur"}
+        />
       </section>
     </div>
   );

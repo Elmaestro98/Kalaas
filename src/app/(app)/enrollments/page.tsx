@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { exigerRole } from "@/lib/tenant";
+import { SCOLARITE } from "@/lib/roles";
 import { formatDate, formatFcfa } from "@/lib/format";
 import Badge from "@/components/ui/badge";
 import { TYPE_INSCRIPTION } from "@/lib/lmd";
@@ -13,7 +14,7 @@ const STATUT_INSCRIPTION = {
 } as const;
 
 export default async function EnrollmentsPage() {
-  const { db } = await exigerRole("DIRECTEUR", "CAISSIER");
+  const { db } = await exigerRole(...SCOLARITE);
 
   const inscriptions = await db.inscription.findMany({
     orderBy: { date: "desc" },

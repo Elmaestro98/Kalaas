@@ -15,14 +15,14 @@ import {
 
 type Membre = { id: string; role: string };
 
-// Fiche professeur du membre connecté (null pour la direction ou un compte non relié)
+// Fiche professeur du membre connecté (null pour la direction, le conseiller pédagogique ou un compte non relié)
 export async function ficheDuMembre(db: DbInstitut, membre: Membre) {
   return membre.role === "FORMATEUR" ? db.enseignant.findFirst({ where: { membreId: membre.id } }) : null;
 }
 
 // Un professeur note une matière d'une classe s'il y est affecté ou s'il y donne des cours
 export async function peutNoter(db: DbInstitut, membre: Membre, sessionId: string, matiereId: string): Promise<boolean> {
-  if (membre.role === "DIRECTEUR") return true;
+  if (membre.role === "DIRECTEUR" || membre.role === "CONSEILLER_PEDAGOGIQUE") return true;
   if (membre.role !== "FORMATEUR") return false;
   const fiche = await ficheDuMembre(db, membre);
   if (!fiche) return false;
@@ -35,7 +35,7 @@ export async function peutNoter(db: DbInstitut, membre: Membre, sessionId: strin
 
 // Matières qu'un professeur peut noter dans une classe (toutes pour la direction)
 export async function matieresNotables(db: DbInstitut, membre: Membre, sessionId: string): Promise<Set<string> | "TOUTES"> {
-  if (membre.role === "DIRECTEUR") return "TOUTES";
+  if (membre.role === "DIRECTEUR" || membre.role === "CONSEILLER_PEDAGOGIQUE") return "TOUTES";
   const fiche = await ficheDuMembre(db, membre);
   if (!fiche) return new Set();
   const [affectations, cours] = await Promise.all([

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Clock, Link2, Plus } from "lucide-react";
 import type { Enseignant } from "@prisma/client";
 import { exigerRole } from "@/lib/tenant";
+import { PROFESSEURS_LECTURE } from "@/lib/roles";
 import { dateDuJour } from "@/lib/echeancier";
 import { dureeTotaleHebdo } from "@/lib/emploi-du-temps";
 import { STATUT_ENSEIGNANT, nomEnseignant } from "@/lib/enseignants";
@@ -47,7 +48,7 @@ function Ligne({ e, cours }: { e: Enseignant; cours: Cours[] }) {
 }
 
 export default async function TeachersPage() {
-  const { membre, db } = await exigerRole("DIRECTEUR", "CAISSIER");
+  const { membre, db } = await exigerRole(...PROFESSEURS_LECTURE);
   const estDirecteur = membre.role === "DIRECTEUR";
 
   const [enseignants, creneaux] = await Promise.all([

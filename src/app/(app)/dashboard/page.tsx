@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getContexte } from "@/lib/tenant";
 import { formatFcfa, formatNombre } from "@/lib/format";
@@ -5,7 +6,9 @@ import { dateDuJour } from "@/lib/echeancier";
 import { LABEL_MODE, TON_MODE } from "@/lib/paiements";
 import Badge from "@/components/ui/badge";
 import TrainerDashboard from "./trainer-dashboard";
+import { AssistantDashboard, ConseillerDashboard } from "./role-dashboards";
 import DirectorSummary from "./director-summary";
+import ValidationDirection from "./validation-direction";
 import DashboardCharts from "./dashboard-charts";
 import { evolution, rapportDuMois } from "@/lib/rapports-donnees";
 
@@ -23,6 +26,16 @@ export default async function DashboardPage() {
   // Un formateur voit sa semaine de cours, jamais les chiffres financiers
   if (membre.role === "FORMATEUR") {
     return <TrainerDashboard />;
+  }
+  // Rôles limités : un tableau de bord adapté à leur métier
+  if (membre.role === "ASSISTANT_DIRECTION") {
+    return <AssistantDashboard />;
+  }
+  if (membre.role === "CONSEILLER_PEDAGOGIQUE") {
+    return <ConseillerDashboard />;
+  }
+  if (membre.role === "CHARGE_PROJETS") {
+    redirect("/projects");
   }
 
   const aujourdhui = dateDuJour();
@@ -122,6 +135,8 @@ export default async function DashboardPage() {
         parFormation={rapport.parFormation}
         resteARecouvrer={resteARecouvrer}
       />
+
+      {membre.role === "DIRECTEUR" && <ValidationDirection />}
 
       {membre.role === "DIRECTEUR" && (
         <DirectorSummary

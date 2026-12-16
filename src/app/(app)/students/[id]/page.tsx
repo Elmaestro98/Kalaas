@@ -10,6 +10,7 @@ const LABEL_DECLENCHEUR = Object.fromEntries(DECLENCHEURS.map((d) => [d.valeur, 
   string
 >;
 import { exigerRole } from "@/lib/tenant";
+import { SCOLARITE } from "@/lib/roles";
 import { vocabulaire } from "@/lib/etablissement";
 import { formatDate, formatFcfa, formatNombre } from "@/lib/format";
 import { lienWhatsApp } from "@/lib/telephone";
@@ -26,6 +27,7 @@ import { TYPES_DOCUMENT } from "@/lib/documents";
 import DocumentForm from "./document-form";
 import PortalAccessPanel from "./portal-access-panel";
 import ConfirmAction from "@/components/ui/confirm-action";
+import PiecesPanel from "./pieces-panel";
 import {
   declarerAbandon,
   reactiverInscription,
@@ -46,7 +48,7 @@ const STATUT_INSCRIPTION = {
 } as const;
 
 export default async function StudentPage({ params }: StudentPageProps) {
-  const { institut, membre, db } = await exigerRole("DIRECTEUR", "CAISSIER");
+  const { institut, membre, db } = await exigerRole(...SCOLARITE);
   const mots = vocabulaire(institut.typeEtablissement);
   const { id } = await params;
 
@@ -243,13 +245,15 @@ export default async function StudentPage({ params }: StudentPageProps) {
             <RefreshCw size={18} aria-hidden="true" />
             Réinscrire
           </Link>
-          <Link
-            href={`/payments/new?apprenant=${apprenant.id}`}
-            className="flex h-11 items-center gap-2 rounded-md bg-gold-500 px-5 font-medium text-navy-900 hover:opacity-90"
-          >
-            <Wallet size={18} aria-hidden="true" />
-            Encaisser un paiement
-          </Link>
+          {(membre.role === "DIRECTEUR" || membre.role === "CAISSIER") && (
+            <Link
+              href={`/payments/new?apprenant=${apprenant.id}`}
+              className="flex h-11 items-center gap-2 rounded-md bg-gold-500 px-5 font-medium text-navy-900 hover:opacity-90"
+            >
+              <Wallet size={18} aria-hidden="true" />
+              Encaisser un paiement
+            </Link>
+          )}
         </div>
       </section>
 
@@ -537,6 +541,7 @@ export default async function StudentPage({ params }: StudentPageProps) {
               ))}
             </ul>
           )}
+          <PiecesPanel apprenantId={apprenant.id} />
         </aside>
       </div>
 

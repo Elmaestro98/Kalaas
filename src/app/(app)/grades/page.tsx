@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BarChart3, FileText, ListChecks, Lock, PenLine, Trash2, Unlock } from "lucide-react";
 import { exigerRole } from "@/lib/tenant";
+import { NOTES, estPedagogie } from "@/lib/roles";
 import { formatDate } from "@/lib/format";
 import { TYPES_EVALUATION } from "@/lib/notes";
 import { estScolaire } from "@/lib/lmd";
@@ -20,9 +21,9 @@ type GradesPageProps = {
 const LABEL_TYPE = Object.fromEntries(TYPES_EVALUATION.map((t) => [t.valeur, t.label]));
 
 export default async function GradesPage({ searchParams }: GradesPageProps) {
-  const { institut, membre, db } = await exigerRole("DIRECTEUR", "FORMATEUR");
+  const { institut, membre, db } = await exigerRole(...NOTES);
   const mots = vocabulaire(institut.typeEtablissement);
-  const estDirecteur = membre.role === "DIRECTEUR";
+  const estDirecteur = estPedagogie(membre.role);
   const params = await searchParams;
 
   const sessions = await classesPourNotes(db, membre);

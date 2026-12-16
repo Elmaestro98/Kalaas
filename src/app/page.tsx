@@ -89,7 +89,7 @@ const SECURITE = [
 
 const QUESTIONS = [
   {
-    q: "Faut-il installer un logiciel ?",
+    q: "Faut-il installer un logiciel?",
     r: "Non. Kalaas s'utilise dans le navigateur, sur ordinateur, tablette ou téléphone. Il suffit d'une connexion internet.",
   },
   {

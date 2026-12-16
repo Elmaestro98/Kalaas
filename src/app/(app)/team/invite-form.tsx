@@ -4,13 +4,21 @@ import { useActionState, useState } from "react";
 import { inviterMembre, type EtatInvitation } from "./actions";
 import Field, { classeChamp } from "@/components/ui/field";
 
-type Role = "DIRECTEUR" | "CAISSIER" | "FORMATEUR";
+import type { Role } from "@prisma/client";
+import { DESCRIPTIONS_ROLES, LIBELLES_ROLES } from "@/lib/roles";
 
-const CHOIX: { valeur: Role; label: string; detail: string }[] = [
-  { valeur: "CAISSIER", label: "Caissier / Scolarité", detail: "Inscriptions, encaissements, reçus, relances" },
-  { valeur: "FORMATEUR", label: "Formateur", detail: "Sa semaine de cours et les présences" },
-  { valeur: "DIRECTEUR", label: "Directeur", detail: "Tout l'établissement, finances et équipe" },
-];
+// Ordre de présentation : les rôles les plus courants d'abord
+const CHOIX: { valeur: Role; label: string; detail: string }[] = (
+  [
+    "CAISSIER",
+    "FORMATEUR",
+    "ASSISTANT_DIRECTION",
+    "CONSEILLER_PEDAGOGIQUE",
+    "CHARGE_PROJETS",
+    "DIRECTEUR",
+    "DIRECTEUR_GENERAL",
+  ] as Role[]
+).map((r) => ({ valeur: r, label: r === "CAISSIER" ? "Caissier / Scolarité" : LIBELLES_ROLES[r], detail: DESCRIPTIONS_ROLES[r] }));
 
 const etatInitial: EtatInvitation = { erreur: null, succes: null, compteur: 0 };
 
@@ -35,7 +43,7 @@ export default function InviteForm({ fiches }: { fiches: { id: string; nom: stri
 
       <fieldset>
         <legend className="mb-1.5 text-sm font-medium">Rôle</legend>
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {CHOIX.map((c) => (
             <label
               key={c.valeur}

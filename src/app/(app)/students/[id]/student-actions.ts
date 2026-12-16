@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { flash } from "@/lib/flash";
 import { exigerRole } from "@/lib/tenant";
+import { SCOLARITE } from "@/lib/roles";
 import { tracer } from "@/lib/audit";
 import { normaliserTelephone } from "@/lib/telephone";
 import { dateDuJour } from "@/lib/echeancier";
@@ -59,7 +60,7 @@ export async function modifierApprenant(
   _etat: EtatApprenant,
   formData: FormData,
 ): Promise<EtatApprenant> {
-  const { institut, membre, db } = await exigerRole("DIRECTEUR", "CAISSIER");
+  const { institut, membre, db } = await exigerRole(...SCOLARITE);
 
   const apprenant = await db.apprenant.findFirst({ where: { id: apprenantId } });
   if (!apprenant) {

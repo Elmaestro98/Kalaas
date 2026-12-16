@@ -14,6 +14,68 @@ enum Role {
   DIRECTEUR
   CAISSIER
   FORMATEUR
+  // Mêmes droits que le directeur
+  DIRECTEUR_GENERAL
+  // Scolarité et secrétariat, finances en lecture seule
+  ASSISTANT_DIRECTION
+  // Module Projets uniquement
+  CHARGE_PROJETS
+  // Pédagogie : programme, notes, présences, emplois du temps
+  CONSEILLER_PEDAGOGIQUE
+}
+
+enum StatutValidationDepense {
+  VALIDEE
+  EN_ATTENTE
+  REFUSEE
+}
+
+enum TypeRendezVous {
+  PARENT
+  CANDIDAT
+  ETUDIANT
+  PARTENAIRE
+  FOURNISSEUR
+  AUTRE
+}
+
+enum StatutRendezVous {
+  PREVU
+  HONORE
+  ANNULE
+  REPORTE
+}
+
+enum SensCourrier {
+  ARRIVEE
+  DEPART
+}
+
+enum StatutCourrier {
+  A_TRAITER
+  TRAITE
+  ARCHIVE
+}
+
+enum TypeSuiviPedagogique {
+  ABSENCES
+  RESULTATS
+  COMPORTEMENT
+  AUTRE
+}
+
+enum AppreciationVisite {
+  TRES_SATISFAISANT
+  SATISFAISANT
+  A_AMELIORER
+  INSUFFISANT
+}
+
+enum StatutProjet {
+  A_LANCER
+  EN_COURS
+  EN_PAUSE
+  TERMINE
 }
 
 enum TypeEtablissement {
@@ -232,6 +294,8 @@ model Institut {
   prefixeMatricule       String?
   // Montant maximum d'une dépense saisie par un caissier (null = pas de limite, 0 = interdit)
   plafondDepenseCaissier Int?
+  // Au-delà de ce montant, une dépense doit être validée par le Directeur général (ou le Directeur) ; null = pas de validation
+  seuilValidationDepense Int?
   statut                 StatutInstitut    @default(ACTIF)
   createdAt              DateTime          @default(now())
   updatedAt              DateTime          @updatedAt
@@ -264,6 +328,15 @@ model Institut {
   conseilsClasse      ConseilClasse[]
   acquisitions        AcquisitionCompetence[]
   activites           ActiviteJour[]
+  projets             Projet[]
+  rendezVous          RendezVous[]
+  piecesDossier       PieceDossier[]
+  piecesApprenants    PieceApprenant[]
+  courriers           Courrier[]
+  compteursCourrier   CompteurCourrier[]
+  suivisPedagogiques  SuiviPedagogique[]
+  visitesClasse       VisiteClasse[]
+  tachesProjets       TacheProjet[]
   periodesScolaires   PeriodeScolaire[]
   salles              Salle[]
   creneaux            Creneau[]
@@ -346,9 +419,20 @@ model Membre {
   vacationsPayees        Vacation[]                @relation("VacationPayee")
   depensesSaisies        Depense[]                 @relation("DepenseSaisie")
   depensesAnnulees       Depense[]                 @relation("DepenseAnnulee")
+  depensesValidees       Depense[]                 @relation("DepenseValidee")
   codesActivationEmis    CodeActivationApprenant[] @relation("CodeActivationEmis")
   reclamationsTransmises ReclamationNote[]         @relation("ReclamationTransmise")
   reclamationsTraitees   ReclamationNote[]         @relation("ReclamationTraitee")
+  projetsResponsable     Projet[]                  @relation("ProjetResponsable")
+  projetsCrees           Projet[]                  @relation("ProjetCreePar")
+  tachesResponsable      TacheProjet[]             @relation("TacheResponsable")
+  rendezVousRecus        RendezVous[]              @relation("RendezVousRecuPar")
+  rendezVousCrees        RendezVous[]              @relation("RendezVousCreePar")
+  piecesRecues           PieceApprenant[]          @relation("PieceRecuePar")
+  courriersTransmis      Courrier[]                @relation("CourrierTransmisA")
+  courriersCrees         Courrier[]                @relation("CourrierCreePar")
+  suivisPedagogiques     SuiviPedagogique[]        @relation("SuiviCreePar")
+  visitesRealisees       VisiteClasse[]            @relation("VisiteRealiseePar")
 
   @@unique([institutId, utilisateurId])
   @@index([utilisateurId])
@@ -441,6 +525,7 @@ model Session {
   creneaux        Creneau[]
   affectations    Affectation[]
   evaluations     Evaluation[]
+  visitesClasse   VisiteClasse[]
 
   @@index([institutId])
   @@index([formationId])
@@ -477,6 +562,7 @@ model Enseignant {
   matieresHabituelles Matiere[]            @relation("ProfesseurHabituel")
   vacations           Vacation[]
   reclamationsNotes   ReclamationNote[]
+  visites             VisiteClasse[]
 
   @@index([institutId, nom])
 }
@@ -514,6 +600,7 @@ model Matiere {
   evaluations        Evaluation[]
   appreciations      AppreciationMatiere[]
   acquisitions       AcquisitionCompetence[]
+  visitesClasse      VisiteClasse[]
 
   @@unique([formationId, intitule])
   @@index([institutId])
@@ -618,6 +705,8 @@ model Apprenant {
   paiements       Paiement[]
   accesPortail    AccesApprenant?
   codesActivation CodeActivationApprenant[]
+  piecesDossier   PieceApprenant[]
+  suivis          SuiviPedagogique[]
 
   @@unique([institutId, matricule])
   @@index([institutId, nom])
@@ -1285,25 +1374,35 @@ model CompteurVacation {
 
 // Sortie d'argent (loyer, factures, salaires…) : jamais supprimée, seulement annulée
 model Depense {
-  id              String           @id @default(cuid())
-  institutId      String
-  date            DateTime         @db.Date
-  montant         Int
-  categorie       CategorieDepense
-  description     String
-  mode            ModePaiement
-  reference       String?
-  saisieParId     String
-  annuleeLe       DateTime?
-  annuleeParId    String?
-  motifAnnulation String?
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
+  id               String                  @id @default(cuid())
+  institutId       String
+  date             DateTime                @db.Date
+  montant          Int
+  categorie        CategorieDepense
+  description      String
+  mode             ModePaiement
+  reference        String?
+  saisieParId      String
+  annuleeLe        DateTime?
+  annuleeParId     String?
+  motifAnnulation  String?
+  // Validation des grosses dépenses : seules les dépenses VALIDEE comptent en caisse et dans les rapports
+  statutValidation StatutValidationDepense @default(VALIDEE)
+  valideeParId     String?
+  valideeLe        DateTime?
+  motifRefus       String?
+  // Projet de l'établissement auquel la dépense est imputée (facultatif)
+  projetId         String?
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
 
   institut   Institut @relation(fields: [institutId], references: [id])
   saisiePar  Membre   @relation("DepenseSaisie", fields: [saisieParId], references: [id])
   annuleePar Membre?  @relation("DepenseAnnulee", fields: [annuleeParId], references: [id])
+  valideePar Membre?  @relation("DepenseValidee", fields: [valideeParId], references: [id])
+  projet     Projet?  @relation(fields: [projetId], references: [id], onDelete: SetNull)
 
+  @@index([institutId, projetId])
   @@index([institutId, date])
 }
 
@@ -1321,4 +1420,185 @@ model FondsCaisse {
   caissier Membre   @relation("FondsCaisse", fields: [caissierId], references: [id])
 
   @@unique([institutId, caissierId, date])
+}
+
+// ─── Projets de l'établissement (nouvelles filières, partenariats, travaux…) ────
+
+model Projet {
+  id            String       @id @default(cuid())
+  institutId    String
+  titre         String
+  objectif      String?
+  responsableId String?
+  debut         DateTime?    @db.Date
+  fin           DateTime?    @db.Date
+  statut        StatutProjet @default(A_LANCER)
+  avancement    Int          @default(0) // en %
+  budgetPrevu   Int          @default(0) // FCFA
+  budgetDepense Int          @default(0) // FCFA
+  creeParId     String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  institut    Institut      @relation(fields: [institutId], references: [id])
+  responsable Membre?       @relation("ProjetResponsable", fields: [responsableId], references: [id], onDelete: SetNull)
+  creePar     Membre?       @relation("ProjetCreePar", fields: [creeParId], references: [id], onDelete: SetNull)
+  taches      TacheProjet[]
+  depenses    Depense[]
+
+  @@index([institutId, statut])
+}
+
+model TacheProjet {
+  id            String    @id @default(cuid())
+  institutId    String
+  projetId      String
+  intitule      String
+  responsableId String?
+  echeance      DateTime? @db.Date
+  faite         Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+
+  institut    Institut @relation(fields: [institutId], references: [id])
+  projet      Projet   @relation(fields: [projetId], references: [id], onDelete: Cascade)
+  responsable Membre?  @relation("TacheResponsable", fields: [responsableId], references: [id], onDelete: SetNull)
+
+  @@index([institutId, projetId])
+}
+
+// ─── Secrétariat : rendez-vous, pièces du dossier, registre du courrier ────
+
+model RendezVous {
+  id           String           @id @default(cuid())
+  institutId   String
+  debut        DateTime
+  dureeMinutes Int              @default(30)
+  type         TypeRendezVous   @default(PARENT)
+  personne     String
+  telephone    String?
+  objet        String
+  recuParId    String?
+  statut       StatutRendezVous @default(PREVU)
+  note         String?
+  creeParId    String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  institut Institut @relation(fields: [institutId], references: [id])
+  recuPar  Membre?  @relation("RendezVousRecuPar", fields: [recuParId], references: [id], onDelete: SetNull)
+  creePar  Membre?  @relation("RendezVousCreePar", fields: [creeParId], references: [id], onDelete: SetNull)
+
+  @@index([institutId, debut])
+}
+
+// Pièces attendues dans le dossier d'un apprenant (liste propre à chaque établissement)
+model PieceDossier {
+  id          String   @id @default(cuid())
+  institutId  String
+  intitule    String
+  obligatoire Boolean  @default(true)
+  ordre       Int      @default(0)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  institut Institut         @relation(fields: [institutId], references: [id])
+  recues   PieceApprenant[]
+
+  @@unique([institutId, intitule])
+}
+
+// Pièce reçue pour un apprenant
+model PieceApprenant {
+  id          String   @id @default(cuid())
+  institutId  String
+  apprenantId String
+  pieceId     String
+  recueLe     DateTime @default(now())
+  recueParId  String?
+
+  institut  Institut     @relation(fields: [institutId], references: [id])
+  apprenant Apprenant    @relation(fields: [apprenantId], references: [id], onDelete: Cascade)
+  piece     PieceDossier @relation(fields: [pieceId], references: [id], onDelete: Cascade)
+  recuePar  Membre?      @relation("PieceRecuePar", fields: [recueParId], references: [id], onDelete: SetNull)
+
+  @@unique([apprenantId, pieceId])
+  @@index([institutId, pieceId])
+}
+
+// Registre du courrier arrivé et envoyé
+model Courrier {
+  id            String         @id @default(cuid())
+  institutId    String
+  sens          SensCourrier
+  numero        String // ARR-2026-0042 / DEP-2026-0007
+  date          DateTime       @db.Date
+  correspondant String
+  objet         String
+  transmisAId   String?
+  statut        StatutCourrier @default(A_TRAITER)
+  note          String?
+  creeParId     String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  institut  Institut @relation(fields: [institutId], references: [id])
+  transmisA Membre?  @relation("CourrierTransmisA", fields: [transmisAId], references: [id], onDelete: SetNull)
+  creePar   Membre?  @relation("CourrierCreePar", fields: [creeParId], references: [id], onDelete: SetNull)
+
+  @@unique([institutId, numero])
+  @@index([institutId, date])
+}
+
+model CompteurCourrier {
+  institutId String
+  sens       SensCourrier
+  annee      Int
+  dernier    Int          @default(0)
+
+  institut Institut @relation(fields: [institutId], references: [id])
+
+  @@id([institutId, sens, annee])
+}
+
+// ─── Suivi pédagogique (conseiller pédagogique) ────
+
+// Action de suivi d'un étudiant : parent prévenu, étudiant convoqué, entretien…
+model SuiviPedagogique {
+  id          String               @id @default(cuid())
+  institutId  String
+  apprenantId String
+  type        TypeSuiviPedagogique @default(ABSENCES)
+  note        String
+  creeParId   String?
+  createdAt   DateTime             @default(now())
+
+  institut  Institut  @relation(fields: [institutId], references: [id])
+  apprenant Apprenant @relation(fields: [apprenantId], references: [id], onDelete: Cascade)
+  creePar   Membre?   @relation("SuiviCreePar", fields: [creeParId], references: [id], onDelete: SetNull)
+
+  @@index([institutId, apprenantId])
+}
+
+// Compte rendu de visite de classe
+model VisiteClasse {
+  id               String             @id @default(cuid())
+  institutId       String
+  enseignantId     String
+  sessionId        String?
+  matiereId        String?
+  date             DateTime           @db.Date
+  appreciation     AppreciationVisite
+  pointsForts      String?
+  axesAmelioration String?
+  realiseeParId    String?
+  createdAt        DateTime           @default(now())
+
+  institut    Institut   @relation(fields: [institutId], references: [id])
+  enseignant  Enseignant @relation(fields: [enseignantId], references: [id], onDelete: Cascade)
+  session     Session?   @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  matiere     Matiere?   @relation(fields: [matiereId], references: [id], onDelete: SetNull)
+  realiseePar Membre?    @relation("VisiteRealiseePar", fields: [realiseeParId], references: [id], onDelete: SetNull)
+
+  @@index([institutId, date])
+  @@index([institutId, enseignantId])
 }

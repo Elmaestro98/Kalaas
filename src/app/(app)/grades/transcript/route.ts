@@ -38,7 +38,7 @@ function slug(texte: string) {
 // GET /grades/transcript?session=ID            → relevés de toute la classe (une page par étudiant)
 // GET /grades/transcript?session=ID&inscription=ID → relevé d'un seul étudiant
 export async function GET(request: NextRequest) {
-  const { institut, db } = await exigerRole("DIRECTEUR", "CAISSIER");
+  const { institut, db } = await exigerRole("DIRECTEUR", "CAISSIER", "CONSEILLER_PEDAGOGIQUE");
   const sessionId = request.nextUrl.searchParams.get("session");
   const inscriptionId = request.nextUrl.searchParams.get("inscription") ?? undefined;
   if (!sessionId) {

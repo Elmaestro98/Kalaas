@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CalendarDays, Download, GraduationCap, Users } from "lucide-react";
-import { getContexte } from "@/lib/tenant";
+import { exigerRole } from "@/lib/tenant";
+import { VIE_SCOLAIRE, estPedagogie } from "@/lib/roles";
 import { dateDuJour } from "@/lib/echeancier";
 import { dureeTotaleHebdo, JOURS, minutesHebdo, nbSemaines } from "@/lib/emploi-du-temps";
 import { chargerEmploiDuTemps, type Vue } from "@/lib/emploi-du-temps-donnees";
@@ -21,11 +22,11 @@ const ONGLETS: { vue: Vue; label: string }[] = [
 ];
 
 export default async function TimetablePage({ searchParams }: TimetablePageProps) {
-  const { membre, db } = await getContexte();
+  const { membre, db } = await exigerRole(...VIE_SCOLAIRE);
   const params = await searchParams;
 
   const estFormateur = membre.role === "FORMATEUR";
-  const estDirecteur = membre.role === "DIRECTEUR";
+  const estDirecteur = estPedagogie(membre.role);
 
   // Un formateur ne voit que son propre emploi du temps
   const vue: Vue = estFormateur
